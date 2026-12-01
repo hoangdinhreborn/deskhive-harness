@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
+import type { DashboardRoute } from "@/lib/dashboard-routes";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -20,14 +22,15 @@ import {
 import { ChatSessionSummary } from "@/types";
 
 interface SidebarProps {
-  currentView: string;
-  onSelectView: (view: string) => void;
-  sessions: ChatSessionSummary[];
+  pathname: string;
+  onNavigate: (route: DashboardRoute) => void;
+  sessions: ChatSessionSummary[] | null;
+  isChatHistoryLoading: boolean;
   activeSessionId: string | null;
   onSelectSession: (id: string) => void;
   onNewSession: () => void;
   onDeleteSession: (id: string) => void;
-  pendingTasksCount: number;
+  pendingTasksCount: number | null;
   readyTrain: boolean;
   collapsed: boolean;
   onToggleCollapse: () => void;
@@ -35,9 +38,10 @@ interface SidebarProps {
 }
 
 export function Sidebar({
-  currentView,
-  onSelectView,
+  pathname,
+  onNavigate,
   sessions,
+  isChatHistoryLoading,
   activeSessionId,
   onSelectSession,
   onNewSession,
@@ -48,6 +52,11 @@ export function Sidebar({
   onToggleCollapse,
   onQuickSelectAgent,
 }: SidebarProps) {
+  const navigateTo = (route: DashboardRoute) => (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    onNavigate(route);
+  };
+
   if (collapsed) {
     return (
       <aside className="w-14 border-r border-slate-200/80 dark:border-white/10 bg-white/75 dark:bg-slate-900/75 backdrop-blur-2xl flex flex-col justify-between py-3 items-center z-20 flex-shrink-0 shadow-glass-sm transition-all duration-300">
@@ -67,90 +76,96 @@ export function Sidebar({
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => onSelectView("chat")}
-            title="Hội Thoại (Chat) - Ctrl+1"
+            asChild
             className={`rounded-xl transition-all ${
-              currentView === "chat"
+              pathname === "/chat"
                 ? "bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/25 border border-white/20"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-800/70"
             }`}
           >
-            <MessageSquareQuote className="h-4 w-4" />
+            <Link href="/chat" prefetch={false} onNavigate={navigateTo("/chat")} title="Hội Thoại (Chat) - Ctrl+1" aria-current={pathname === "/chat" ? "page" : undefined}>
+              <MessageSquareQuote className="h-4 w-4" />
+            </Link>
           </Button>
 
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => onSelectView("docs")}
-            title="Tài Liệu (Docs) - Ctrl+2"
+            asChild
             className={`rounded-xl transition-all ${
-              currentView === "docs"
+              pathname === "/docs"
                 ? "bg-gradient-to-r from-sky-600 to-cyan-600 text-white shadow-md shadow-sky-500/25 border border-white/20"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-800/70"
             }`}
           >
-            <FileText className="h-4 w-4" />
+            <Link href="/docs" prefetch={false} onNavigate={navigateTo("/docs")} title="Tài Liệu (Docs) - Ctrl+2" aria-current={pathname === "/docs" ? "page" : undefined}>
+              <FileText className="h-4 w-4" />
+            </Link>
           </Button>
 
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => onSelectView("inbox")}
-            title="Hộp Thư (Inbox) - Ctrl+3"
+            asChild
             className={`rounded-xl transition-all ${
-              currentView === "inbox"
+              pathname === "/inbox"
                 ? "bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-md shadow-rose-500/25 border border-white/20"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-800/70"
             }`}
           >
-            <Mail className="h-4 w-4" />
+            <Link href="/inbox" prefetch={false} onNavigate={navigateTo("/inbox")} title="Hộp Thư (Inbox) - Ctrl+3" aria-current={pathname === "/inbox" ? "page" : undefined}>
+              <Mail className="h-4 w-4" />
+            </Link>
           </Button>
 
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => onSelectView("calendar")}
-            title="Lịch Hẹn (Calendar) - Ctrl+4"
+            asChild
             className={`rounded-xl transition-all ${
-              currentView === "calendar"
+              pathname === "/calendar"
                 ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/25 border border-white/20"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-800/70"
             }`}
           >
-            <CalendarDays className="h-4 w-4" />
+            <Link href="/calendar" prefetch={false} onNavigate={navigateTo("/calendar")} title="Lịch Hẹn (Calendar) - Ctrl+4" aria-current={pathname === "/calendar" ? "page" : undefined}>
+              <CalendarDays className="h-4 w-4" />
+            </Link>
           </Button>
 
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => onSelectView("tasks")}
-            title="Công Việc (Tasks) - Ctrl+5"
+            asChild
             className={`relative rounded-xl transition-all ${
-              currentView === "tasks"
+              pathname === "/tasks"
                 ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/25 border border-white/20"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-800/70"
             }`}
           >
-            <CheckSquare className="h-4 w-4" />
-            {pendingTasksCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500 text-[8px] font-bold text-white shadow-xs">
-                {pendingTasksCount}
-              </span>
-            )}
+            <Link href="/tasks" prefetch={false} onNavigate={navigateTo("/tasks")} title="Công Việc (Tasks) - Ctrl+5" aria-current={pathname === "/tasks" ? "page" : undefined}>
+              <CheckSquare className="h-4 w-4" />
+              {pendingTasksCount !== null && pendingTasksCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500 text-[8px] font-bold text-white shadow-xs">
+                  {pendingTasksCount}
+                </span>
+              )}
+            </Link>
           </Button>
 
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => onSelectView("training")}
-            title="Huấn Luyện (RL) - Ctrl+6"
+            asChild
             className={`rounded-xl transition-all ${
-              currentView === "training"
+              pathname === "/training"
                 ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-md shadow-purple-500/25 border border-white/20"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-800/70"
             }`}
           >
-            <BrainCircuit className="h-4 w-4" />
+            <Link href="/training" prefetch={false} onNavigate={navigateTo("/training")} title="Huấn Luyện (RL) - Ctrl+6" aria-current={pathname === "/training" ? "page" : undefined}>
+              <BrainCircuit className="h-4 w-4" />
+            </Link>
           </Button>
         </div>
 
@@ -190,10 +205,13 @@ export function Sidebar({
           </div>
 
           <nav className="space-y-1">
-            <button
-              onClick={() => onSelectView("chat")}
+            <Link
+              href="/chat"
+              prefetch={false}
+              onNavigate={navigateTo("/chat")}
+              aria-current={pathname === "/chat" ? "page" : undefined}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 border ${
-                currentView === "chat"
+                pathname === "/chat"
                   ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-400/35 shadow-glass-sm backdrop-blur-md"
                   : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/60"
               }`}
@@ -205,12 +223,15 @@ export function Sidebar({
               <kbd className="text-[9px] bg-white/70 dark:bg-slate-800/70 border border-white/60 dark:border-white/10 text-slate-500 px-1 py-0.2 rounded font-mono shadow-2xs">
                 ^1
               </kbd>
-            </button>
+            </Link>
 
-            <button
-              onClick={() => onSelectView("docs")}
+            <Link
+              href="/docs"
+              prefetch={false}
+              onNavigate={navigateTo("/docs")}
+              aria-current={pathname === "/docs" ? "page" : undefined}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 border ${
-                currentView === "docs"
+                pathname === "/docs"
                   ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-400/35 shadow-glass-sm backdrop-blur-md"
                   : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/60"
               }`}
@@ -222,12 +243,15 @@ export function Sidebar({
               <kbd className="text-[9px] bg-white/70 dark:bg-slate-800/70 border border-white/60 dark:border-white/10 text-slate-500 px-1 py-0.2 rounded font-mono shadow-2xs">
                 ^2
               </kbd>
-            </button>
+            </Link>
 
-            <button
-              onClick={() => onSelectView("inbox")}
+            <Link
+              href="/inbox"
+              prefetch={false}
+              onNavigate={navigateTo("/inbox")}
+              aria-current={pathname === "/inbox" ? "page" : undefined}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 border ${
-                currentView === "inbox"
+                pathname === "/inbox"
                   ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-400/35 shadow-glass-sm backdrop-blur-md"
                   : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/60"
               }`}
@@ -239,12 +263,15 @@ export function Sidebar({
               <kbd className="text-[9px] bg-white/70 dark:bg-slate-800/70 border border-white/60 dark:border-white/10 text-slate-500 px-1 py-0.2 rounded font-mono shadow-2xs">
                 ^3
               </kbd>
-            </button>
+            </Link>
 
-            <button
-              onClick={() => onSelectView("calendar")}
+            <Link
+              href="/calendar"
+              prefetch={false}
+              onNavigate={navigateTo("/calendar")}
+              aria-current={pathname === "/calendar" ? "page" : undefined}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 border ${
-                currentView === "calendar"
+                pathname === "/calendar"
                   ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/35 shadow-glass-sm backdrop-blur-md"
                   : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/60"
               }`}
@@ -256,12 +283,15 @@ export function Sidebar({
               <kbd className="text-[9px] bg-white/70 dark:bg-slate-800/70 border border-white/60 dark:border-white/10 text-slate-500 px-1 py-0.2 rounded font-mono shadow-2xs">
                 ^4
               </kbd>
-            </button>
+            </Link>
 
-            <button
-              onClick={() => onSelectView("tasks")}
+            <Link
+              href="/tasks"
+              prefetch={false}
+              onNavigate={navigateTo("/tasks")}
+              aria-current={pathname === "/tasks" ? "page" : undefined}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 border ${
-                currentView === "tasks"
+                pathname === "/tasks"
                   ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-400/35 shadow-glass-sm backdrop-blur-md"
                   : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/60"
               }`}
@@ -270,15 +300,20 @@ export function Sidebar({
                 <CheckSquare className="h-4 w-4 text-amber-500" />
                 <span>Công Việc (Tasks)</span>
               </span>
-              <span className="text-[10px] bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-400/30 px-1.5 py-0.2 rounded-full font-mono font-bold">
-                {pendingTasksCount}
-              </span>
-            </button>
+              {pendingTasksCount !== null && (
+                <span className="text-[10px] bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-400/30 px-1.5 py-0.2 rounded-full font-mono font-bold">
+                  {pendingTasksCount}
+                </span>
+              )}
+            </Link>
 
-            <button
-              onClick={() => onSelectView("training")}
+            <Link
+              href="/training"
+              prefetch={false}
+              onNavigate={navigateTo("/training")}
+              aria-current={pathname === "/training" ? "page" : undefined}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 border ${
-                currentView === "training"
+                pathname === "/training"
                   ? "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-400/35 shadow-glass-sm backdrop-blur-md"
                   : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/60"
               }`}
@@ -292,7 +327,7 @@ export function Sidebar({
                   Ready
                 </Badge>
               )}
-            </button>
+            </Link>
           </nav>
         </div>
 
@@ -350,56 +385,60 @@ export function Sidebar({
           </div>
 
           <div className="space-y-1 text-xs max-h-48 overflow-y-auto pr-1">
-            {sessions.length === 0 ? (
+            {sessions === null && pathname !== "/chat" && (
+              <Link href="/chat" prefetch={false} onNavigate={navigateTo("/chat")} className="block px-2.5 py-2 text-[11px] text-indigo-600 hover:underline dark:text-indigo-400">
+                Xem lịch sử trò chuyện
+              </Link>
+            )}
+            {sessions === null && isChatHistoryLoading && (
+              <div className="px-2.5 py-2 text-[11px] text-slate-500">Đang tải phiên trò chuyện…</div>
+            )}
+            {sessions?.length === 0 && (
               <div className="px-2.5 py-2 text-[11px] text-slate-400 italic">
                 Chưa có phiên chat nào
               </div>
-            ) : (
-              sessions.map((s) => {
-                const isActive = s.id === activeSessionId;
-                return (
-                  <div
-                    key={s.id}
-                    onClick={() => {
-                      onSelectView("chat");
-                      onSelectSession(s.id);
-                    }}
-                    className={`group flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs cursor-pointer transition-all duration-200 border ${
-                      isActive
-                        ? "bg-white/80 dark:bg-slate-800/80 border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white font-semibold shadow-glass-sm backdrop-blur-md"
-                        : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/50"
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2 truncate flex-1 min-w-0 pr-1">
-                      <MessageSquareQuote
-                        className={`h-3.5 w-3.5 flex-shrink-0 ${
-                          isActive ? "text-indigo-600 dark:text-indigo-400" : "text-slate-400"
-                        }`}
-                      />
-                      <span className="truncate" title={s.title}>
-                        {s.title}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center space-x-1 flex-shrink-0">
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {s.message_count}
-                      </span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteSession(s.id);
-                        }}
-                        className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500 p-0.5 transition rounded-lg hover:bg-white/60 dark:hover:bg-slate-700/60"
-                        title="Xóa phiên"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
             )}
+            {sessions?.map((s) => {
+              const isActive = s.id === activeSessionId;
+              return (
+                <div
+                  key={s.id}
+                  onClick={() => onSelectSession(s.id)}
+                  className={`group flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs cursor-pointer transition-all duration-200 border ${
+                    isActive
+                      ? "bg-white/80 dark:bg-slate-800/80 border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white font-semibold shadow-glass-sm backdrop-blur-md"
+                      : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/50"
+                  }`}
+                >
+                  <div className="flex items-center space-x-2 truncate flex-1 min-w-0 pr-1">
+                    <MessageSquareQuote
+                      className={`h-3.5 w-3.5 flex-shrink-0 ${
+                        isActive ? "text-indigo-600 dark:text-indigo-400" : "text-slate-400"
+                      }`}
+                    />
+                    <span className="truncate" title={s.title}>
+                      {s.title}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center space-x-1 flex-shrink-0">
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      {s.message_count}
+                    </span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteSession(s.id);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500 p-0.5 transition rounded-lg hover:bg-white/60 dark:hover:bg-slate-700/60"
+                      title="Xóa phiên"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -410,7 +449,7 @@ export function Sidebar({
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> Local On-Prem
         </span>
         <a
-          href="/docs"
+          href="/api-docs"
           target="_blank"
           rel="noreferrer"
           className="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition p-1 rounded-lg hover:bg-white/60 dark:hover:bg-slate-800/60"

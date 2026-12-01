@@ -288,9 +288,10 @@ class EmailAgent:
 
         return results
 
-    def analyze_single_email(self, msg: EmailMessage, summarize_pdf_attachment: bool = True) -> EmailAnalysisResult:
-        # 1. Determine folder routing
-        target_folder = route_and_apply_folder(msg)
+    def analyze_single_email(
+        self, msg: EmailMessage, summarize_pdf_attachment: bool = True, *, route_folder: bool = True,
+    ) -> EmailAnalysisResult:
+        target_folder = route_and_apply_folder(msg) if route_folder else (msg.folder or "INBOX")
         msg.folder = target_folder
 
         # 2. Summarize attached PDF if present

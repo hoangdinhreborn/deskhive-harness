@@ -1,9 +1,12 @@
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import email
 from email.message import EmailMessage
 import email.policy
 import json
 from pathlib import Path
+import ssl
+from threading import Barrier, Event
 from unittest.mock import MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
@@ -18,7 +21,6 @@ client = TestClient(app)
 def test_gmail_send_email_success():
     service = GmailService()
     mock_api = MagicMock()
-    service._service = mock_api
 
     mock_send = mock_api.users.return_value.messages.return_value.send
     mock_send.return_value.execute.return_value = {
@@ -27,14 +29,15 @@ def test_gmail_send_email_success():
         "labelIds": ["SENT"],
     }
 
-    res = service.send_email(
-        to=["recipient@example.com"],
-        subject="[Test] Tiêu đề tiếng Việt có dấu",
-        body="Nội dung kiểm tra gửi email tự động.",
-        cc=["cc@example.com"],
-        bcc=["bcc@example.com"],
-        is_html=False,
-    )
+    with patch.object(service, "get_service", return_value=mock_api):
+        res = service.send_email(
+            to=["recipient@example.com"],
+            subject="[Test] Tiêu đề tiếng Việt có dấu",
+            body="Nội dung kiểm tra gửi email tự động.",
+            cc=["cc@example.com"],
+            bcc=["bcc@example.com"],
+            is_html=False,
+        )
 
     assert res["success"] is True
     assert res["provider"] == "gmail"
@@ -167,3 +170,79 @@ def test_api_gmail_status():
         assert data["email"] == "myuser@gmail.com"
         assert "credentials_path" in data
         assert "token_path" in data
+
+
+def test_gmail_retry_on_read_operation_timed_out():
+    """Kiểm tra _execute_with_retry tự động phục hồi khi gặp 'The read operation timed out'."""
+    service = GmailService()
+    calls = []
+
+    def flaky_call(svc):
+        calls.append(1)
+        if len(calls) == 1:
+            raise TimeoutError("The read operation timed out")
+        return {"labels": [{"id": "Label_1", "name": "Tuyển dụng"}]}
+
+    with patch.object(service, "get_service", return_value=MagicMock()):
+        result = service._execute_with_retry(flaky_call, max_retries=2)
+        assert len(calls) == 2
+        assert result["labels"][0]["name"] == "Tuyển dụng"
+
+
+def test_gmail_transport_isolated_between_threads_during_ssl_retry():
+    service = GmailService()
+    started = Barrier(2)
+    retried = Event()
+
+    def healthy_worker():
+        original = service.get_service()
+        started.wait(timeout=5)
+        assert retried.wait(timeout=5)
+        return original, service.get_service()
+
+    def retrying_worker():
+        attempts = []
+
+        def fetch(client):
+            attempts.append(client)
+            if len(attempts) == 1:
+                started.wait(timeout=5)
+                raise ssl.SSLError("RECORD_LAYER_FAILURE")
+            return client
+
+        try:
+            service._execute_with_retry(fetch, max_retries=1)
+        finally:
+            retried.set()
+        return attempts
+
+    with patch.object(service, "_load_creds", side_effect=lambda: Credentials(token="fake")), \
+        ThreadPoolExecutor(max_workers=2) as executor:
+        healthy = executor.submit(healthy_worker)
+        retrying = executor.submit(retrying_worker)
+        healthy_original, healthy_after_retry = healthy.result(timeout=10)
+        failed, replacement = retrying.result(timeout=10)
+
+    assert healthy_after_retry is healthy_original
+    assert len({id(client._http.http) for client in (healthy_original, failed, replacement)}) == 3
+    assert replacement._http.http.timeout == 30.0
+
+
+def test_gmail_list_user_labels_cache_and_timeout_fallback():
+    """Kiểm tra list_user_labels lưu cache và trả về cache khi timeout."""
+    service = GmailService()
+    service._labels_cache = [{"id": "Label_Cached", "name": "Thực tập"}]
+    service._labels_cache_time = 9999999999.0  # Far in the future -> cache is valid
+
+    # Lần 1: Không gọi API, trả về từ cache
+    with patch.object(service, "_execute_with_retry") as mock_exec:
+        labels = service.list_user_labels(force_refresh=False)
+        assert len(labels) == 1
+        assert labels[0]["name"] == "Thực tập"
+        mock_exec.assert_not_called()
+
+    # Lần 2: Ép refresh nhưng API bị Timeout -> Fallback về cache cũ
+    with patch.object(service, "_execute_with_retry", side_effect=TimeoutError("The read operation timed out")):
+        labels = service.list_user_labels(force_refresh=True)
+        assert len(labels) == 1
+        assert labels[0]["name"] == "Thực tập"

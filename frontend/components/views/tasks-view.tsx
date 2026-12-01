@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { DashboardLoading } from "@/components/layout/dashboard-loading";
+import { AddTaskModal } from "@/components/modals/add-task-modal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,19 +21,17 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 
 interface TasksViewProps {
-  onOpenAddModal: () => void;
   onTasksCountChange?: (count: number) => void;
 }
 
-export function TasksView({ onOpenAddModal, onTasksCountChange }: TasksViewProps) {
-  const [tasks, setTasks] = useState<TaskItem[]>([]);
+export function TasksView({ onTasksCountChange }: TasksViewProps) {
+  const [tasks, setTasks] = useState<TaskItem[] | null>(null);
   const [stats, setStats] = useState({ total: 0, pending: 0, completed: 0 });
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("pending");
-  const [loading, setLoading] = useState(false);
+  const [openAddTask, setOpenAddTask] = useState(false);
 
   const loadTasks = async () => {
-    setLoading(true);
     try {
       const data = await api.getTasks(
         statusFilter,
@@ -43,9 +43,8 @@ export function TasksView({ onOpenAddModal, onTasksCountChange }: TasksViewProps
         onTasksCountChange(data.stats.pending);
       }
     } catch (e: any) {
+      setTasks((current) => current ?? []);
       toast.error(e.message || "Lỗi tải công việc");
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -75,6 +74,10 @@ export function TasksView({ onOpenAddModal, onTasksCountChange }: TasksViewProps
     }
   };
 
+  if (tasks === null) {
+    return <DashboardLoading message="Đang tải công việc…" />;
+  }
+
   // Group tasks into Today vs Other
   const todayStr = new Date().toISOString().substring(0, 10);
   const todayTasks = tasks.filter(
@@ -99,13 +102,15 @@ export function TasksView({ onOpenAddModal, onTasksCountChange }: TasksViewProps
         </div>
 
         <Button
-          onClick={onOpenAddModal}
+          onClick={() => setOpenAddTask(true)}
           className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white rounded-xl gap-2 shadow-md shadow-amber-500/25 border border-white/20 active:scale-[0.97]"
         >
           <Plus className="h-4 w-4" />
           <span>Thêm Công Việc Mới</span>
         </Button>
       </div>
+
+      <AddTaskModal open={openAddTask} onOpenChange={setOpenAddTask} onSuccess={loadTasks} />
 
       {/* 3 Summary Statistic Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from sqlalchemy import or_
 
 from app.agents.email_agent import email_agent, EmailAnalysisResult
 from app.config import settings
@@ -45,11 +46,17 @@ class GmailFetchRequest(BaseModel):
 
 class FolderRuleCreate(BaseModel):
     folder_name: str = Field(..., min_length=1, max_length=100, description="Tên thư mục/nhãn")
-    description: Optional[str] = Field("", max_length=255)
+    description: Optional[str] = Field("", description="Mô tả mục đích folder – quan trọng cho AI Agent")
     keywords: List[str] = Field(default_factory=list, description="Danh sách từ khóa cần lọc")
     senders: List[str] = Field(default_factory=list, description="Danh sách người gửi hoặc wildcard (*@student.edu.vn)")
     color: Optional[str] = Field("#3B82F6", description="Mã màu đại diện")
     auto_apply_gmail_label: bool = Field(True, description="Tự động đồng bộ và gắn nhãn trên Gmail")
+    # Hybrid Classification Fields
+    priority: int = Field(0, description="Độ ưu tiên – số lớn hơn được ưu tiên hơn")
+    rule_operator: str = Field("OR", description="AND = phải khớp tất cả rule; OR = khớp ít nhất một")
+    rule_enabled: bool = Field(True, description="Bật Rule-based Agent cho folder này")
+    ai_enabled: bool = Field(True, description="Bật AI Agent cho folder này")
+    auto_classify: bool = Field(True, description="Tự động chuyển email (False = chỉ đề xuất)")
 
 
 class DailyDigestRequest(BaseModel):
@@ -104,11 +111,18 @@ def gmail_status() -> Dict[str, Any]:
             email_addr = gmail_service.get_profile_email()
         except Exception as exc:
             error = str(exc)
+    has_mod = gmail_service.has_modify_scope() if authenticated else False
     return {
         "configured": gmail_service.is_configured(),
         "client_type": gmail_service.client_type(),
         "authenticated": authenticated,
         "email": email_addr,
+        "has_modify_scope": has_mod,
+        "modify_scope_hint": (
+            "Đầy đủ quyền tạo nhãn và gán nhãn thư trên Gmail."
+            if has_mod
+            else "Token thiếu quyền tạo/gán nhãn (gmail.modify). Chạy 'python backend/scripts/smoke_test_gmail_send.py --auth-only' để cấp thêm quyền."
+        ),
         "error": error,
         "credentials_path": str(gmail_service.creds_path),
         "token_path": str(gmail_service.token_path),
@@ -146,50 +160,118 @@ def gmail_fetch(req: GmailFetchRequest) -> List[Dict[str, Any]]:
 @router.get("/labels")
 def get_email_labels(db: Session = Depends(get_db)) -> Dict[str, Any]:
     """
-    Returns available email labels directly from user's Gmail account + custom user rules & categories.
+    Returns available email labels directly from user's Gmail account + custom user rules.
+    Categorizes into user_labels (nhãn người dùng tạo trên Gmail) and system_labels (INBOX, SENT...).
+    Filters out internal categories like CATEGORY_FORUMS, CHAT, etc.
     """
-    gmail_labels = []
+    user_labels = []
+    system_labels = []
+
     if gmail_service.is_authenticated():
         try:
             raw_labels = gmail_service.list_user_labels()
-            hidden_labels = {"CHAT", "YELLOW_STAR", "VOICEMAIL"}
+            allowed_system = {"INBOX", "SENT", "STARRED", "IMPORTANT", "SPAM", "TRASH", "DRAFT"}
+
             for lbl in raw_labels:
                 name = lbl.get("name")
-                if name and name not in hidden_labels:
-                    gmail_labels.append(name)
+                ltype = lbl.get("type", "user")
+                if not name:
+                    continue
+                # Bỏ qua các nhãn kỹ thuật ngầm của Google
+                if name.startswith("CATEGORY_") or name in {"CHAT", "YELLOW_STAR", "VOICEMAIL", "UNREAD"}:
+                    continue
+
+                if ltype == "user":
+                    user_labels.append(name)
+                elif name in allowed_system:
+                    system_labels.append(name)
         except Exception as exc:
             logger.warning(f"Không thể tải nhãn từ Gmail: {exc}")
 
+    if not system_labels:
+        system_labels = ["INBOX", "SENT", "STARRED", "IMPORTANT", "SPAM", "TRASH", "DRAFT"]
+
+    if "INBOX" in system_labels:
+        system_labels.remove("INBOX")
+        system_labels.insert(0, "INBOX")
+
     custom_folders = []
+    processed_folders = []
     try:
         rules = db.query(EmailFolderRuleRecord).all()
         custom_folders = [r.folder_name for r in rules]
+        processed_folders = [
+            name for (name,) in db.query(EmailProcessedRecord.folder).distinct().all() if name
+        ]
     except Exception:
         pass
 
-    primary_defaults = ["INBOX", "IMPORTANT", "SENT", "STARRED", "UNREAD"]
+    # Kết hợp: User labels từ Gmail lên đầu, sau đó là custom folders, cuối cùng là system labels
     combined = []
-    for p in primary_defaults:
-        if p in gmail_labels:
-            combined.append(p)
-        elif p not in combined:
-            combined.append(p)
-
-    for gl in gmail_labels:
-        if gl not in combined:
-            combined.append(gl)
-
-    for cf in custom_folders:
-        if cf not in combined:
-            combined.append(cf)
+    for u in user_labels:
+        if u not in combined:
+            combined.append(u)
+    for c in custom_folders + processed_folders:
+        if c not in combined:
+            combined.append(c)
+    for s in system_labels:
+        if s not in combined:
+            combined.append(s)
 
     return {
         "provider": "gmail",
         "default_label": settings.gmail_label,
         "folders": combined,
         "labels": combined,
-        "gmail_labels_count": len(gmail_labels),
+        "user_labels": user_labels,
+        "system_labels": system_labels,
+        "custom_folders": custom_folders,
+        "gmail_labels_count": len(user_labels) + len(system_labels),
         "custom_rules_count": len(custom_folders),
+    }
+
+
+@router.post("/folders/import-gmail")
+def import_gmail_labels(db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """
+    Tự động lấy toàn bộ các nhãn người dùng tạo trên Gmail (user labels)
+    và lưu vào danh sách luật phân loại (email_folder_rules).
+    """
+    if not gmail_service.is_authenticated():
+        raise HTTPException(status_code=401, detail="Chưa đăng nhập tài khoản Gmail.")
+
+    raw_labels = gmail_service.list_user_labels()
+    imported = []
+    for lbl in raw_labels:
+        if lbl.get("type") == "user":
+            name = lbl.get("name")
+            if not name or name.startswith("CATEGORY_"):
+                continue
+            existing = db.query(EmailFolderRuleRecord).filter(EmailFolderRuleRecord.folder_name == name).first()
+            if not existing:
+                new_rule = EmailFolderRuleRecord(
+                    folder_name=name,
+                    description=f"Nhãn đồng bộ từ tài khoản Gmail: {name}",
+                    priority=50,
+                    rule_operator="OR",
+                    rule_enabled=True,
+                    ai_enabled=True,
+                    auto_classify=True,
+                    auto_apply_gmail_label=True,
+                )
+                db.add(new_rule)
+                imported.append(name)
+
+    db.commit()
+    return {
+        "success": True,
+        "imported": imported,
+        "count": len(imported),
+        "message": (
+            f"Đã nhập thành công {len(imported)} nhãn từ Gmail: {', '.join(imported)}"
+            if imported
+            else "Tất cả các nhãn từ Gmail đã có trong danh sách luật phân loại."
+        ),
     }
 
 
@@ -243,16 +325,17 @@ def analyze_emails_endpoint(req: FetchEmailsRequest, db: Session = Depends(get_d
     """
     senders = req.allowed_senders if req.allowed_senders is not None else settings.get_effective_allowed_senders()
     target_label = req.folder_name or settings.gmail_label
-    analysis_list = email_agent.fetch_and_analyze(
-        folder_name=target_label,
+    messages = gmail_service.fetch_unread_emails(
+        label=target_label,
         allowed_senders=senders if isinstance(senders, list) and senders else None,
         limit=req.limit,
         unread_only=req.unread_only,
         page_token=req.page_token,
     )
+    analysis_list = [email_agent.analyze_single_email(msg, route_folder=False) for msg in messages]
 
     # PERSIST to database so they are NEVER lost when leaving the tab!
-    for item in analysis_list:
+    for message, item in zip(messages, analysis_list):
         try:
             s_name = item.sender.split("<")[0].strip(" \"'") if "<" in item.sender else item.sender
             s_email = item.sender.split("<")[-1].replace(">", "").strip() if "<" in item.sender else item.sender
@@ -269,6 +352,7 @@ def analyze_emails_endpoint(req: FetchEmailsRequest, db: Session = Depends(get_d
                     folder=item.folder or target_label,
                     urgency=item.urgency,
                     category=item.category,
+                    body=message.body,
                     summary=item.summary,
                     full_analysis=item.full_analysis or item.summary,
                     body_snippet=item.summary[:1000] if item.summary else item.subject,
@@ -285,12 +369,12 @@ def analyze_emails_endpoint(req: FetchEmailsRequest, db: Session = Depends(get_d
                 )
                 db.add(rec)
             else:
-                rec.folder = item.folder or rec.folder
                 rec.urgency = item.urgency
                 rec.category = item.category
                 rec.sender = item.sender or rec.sender
                 rec.sender_name = s_name or rec.sender_name
                 rec.sender_email = s_email or rec.sender_email
+                rec.body = message.body or rec.body
                 rec.summary = item.summary or rec.summary
                 rec.full_analysis = item.full_analysis or item.summary or rec.full_analysis
                 rec.body_snippet = item.summary[:1000] if item.summary else rec.body_snippet
@@ -301,9 +385,34 @@ def analyze_emails_endpoint(req: FetchEmailsRequest, db: Session = Depends(get_d
                 rec.pdf_filename = item.pdf_filename or rec.pdf_filename
                 rec.pdf_summary = item.pdf_summary or rec.pdf_summary
             db.commit()
+
+            # Enqueue for Hybrid Classification
+            try:
+                from app.services.classification_worker import classification_worker
+                classification_worker.enqueue(item.id, db)
+            except Exception:
+                pass
         except Exception as db_err:
             db.rollback()
             logger.warning(f"Lỗi lưu email {item.id} vào DB: {db_err}")
+
+    # Nếu unread_only=False: quét và đưa thêm các email chưa được hệ thống phân loại trong DB vào hàng đợi
+    if not req.unread_only:
+        try:
+            from app.services.classification_worker import classification_worker
+            unclassified_in_db = db.query(EmailProcessedRecord).filter(
+                or_(
+                    EmailProcessedRecord.classification_status.in_(["UNCLASSIFIED", "FAILED", "PENDING"]),
+                    EmailProcessedRecord.classification_status == None,
+                    EmailProcessedRecord.classification_status == "",
+                )
+            ).limit(100).all()
+            for u in unclassified_in_db:
+                classification_worker.enqueue(u.id, db)
+            if unclassified_in_db:
+                classification_worker.trigger_immediate_processing()
+        except Exception:
+            pass
 
     items_dicts = [a.__dict__ for a in analysis_list]
     next_token = email_agent.last_next_page_token
@@ -373,6 +482,12 @@ def list_processed_emails(
             "calendar_events_count": r.calendar_events_count or (1 if r.calendar_hint else 0),
             "status": r.status,
             "processed_at": r.processed_at.isoformat() if r.processed_at else None,
+            "classification_status": r.classification_status or "PENDING",
+            "classification_method": r.classification_method,
+            "is_manually_classified": bool(r.is_manually_classified),
+            "confidence_score": r.confidence_score,
+            "suggested_folder": r.suggested_folder,
+            "classified_at": r.classified_at.isoformat() if r.classified_at else None,
         }
 
     if page is not None:
@@ -406,6 +521,11 @@ def list_folder_rules(db: Session = Depends(get_db)) -> List[Dict[str, Any]]:
             "senders": r.get_senders(),
             "color": r.color,
             "auto_apply_gmail_label": r.auto_apply_gmail_label,
+            "priority": getattr(r, "priority", 0),
+            "rule_operator": getattr(r, "rule_operator", "OR"),
+            "rule_enabled": getattr(r, "rule_enabled", True),
+            "ai_enabled": getattr(r, "ai_enabled", True),
+            "auto_classify": getattr(r, "auto_classify", True),
             "created_at": r.created_at.isoformat() if r.created_at else None,
         }
         for r in rules
@@ -423,6 +543,11 @@ def create_or_update_folder_rule(req: FolderRuleCreate, db: Session = Depends(ge
         existing.set_senders(req.senders)
         existing.color = req.color or "#3B82F6"
         existing.auto_apply_gmail_label = req.auto_apply_gmail_label
+        existing.priority = req.priority
+        existing.rule_operator = req.rule_operator
+        existing.rule_enabled = req.rule_enabled
+        existing.ai_enabled = req.ai_enabled
+        existing.auto_classify = req.auto_classify
         db.commit()
         db.refresh(existing)
         target = existing
@@ -432,6 +557,11 @@ def create_or_update_folder_rule(req: FolderRuleCreate, db: Session = Depends(ge
             description=req.description or "",
             color=req.color or "#3B82F6",
             auto_apply_gmail_label=req.auto_apply_gmail_label,
+            priority=req.priority,
+            rule_operator=req.rule_operator,
+            rule_enabled=req.rule_enabled,
+            ai_enabled=req.ai_enabled,
+            auto_classify=req.auto_classify,
         )
         target.set_keywords(req.keywords)
         target.set_senders(req.senders)
@@ -456,8 +586,42 @@ def create_or_update_folder_rule(req: FolderRuleCreate, db: Session = Depends(ge
             "senders": target.get_senders(),
             "color": target.color,
             "auto_apply_gmail_label": target.auto_apply_gmail_label,
+            "priority": target.priority,
+            "rule_operator": target.rule_operator,
+            "rule_enabled": target.rule_enabled,
+            "ai_enabled": target.ai_enabled,
+            "auto_classify": target.auto_classify,
             "created_at": target.created_at.isoformat() if target.created_at else None,
         },
+    }
+
+
+@router.post("/folders/sync-gmail")
+def sync_folders_to_gmail(db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Đồng bộ tạo tất cả các nhãn (labels) trên Gmail tương ứng với các thư mục trong hệ thống."""
+    if not gmail_service.is_authenticated():
+        raise HTTPException(status_code=401, detail="Chưa đăng nhập Gmail OAuth.")
+    if not gmail_service.has_modify_scope():
+        raise HTTPException(
+            status_code=403,
+            detail="Token Gmail hiện tại thiếu quyền quản lý nhãn (gmail.modify). Vui lòng chạy lệnh: python backend/scripts/smoke_test_gmail_send.py --auth-only để cấp thêm quyền."
+        )
+
+    rules = db.query(EmailFolderRuleRecord).filter(EmailFolderRuleRecord.auto_apply_gmail_label == True).all()
+    synced = []
+    failed = []
+    for r in rules:
+        lid = gmail_service.get_or_create_label(r.folder_name)
+        if lid:
+            synced.append(r.folder_name)
+        else:
+            failed.append(r.folder_name)
+
+    return {
+        "success": True,
+        "synced": synced,
+        "failed": failed,
+        "message": f"Đã đồng bộ {len(synced)} nhãn lên tài khoản Gmail.",
     }
 
 

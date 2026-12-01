@@ -250,7 +250,15 @@ export const api = {
     return res.json();
   },
 
-  async getEmailLabels(): Promise<{ folders: string[]; labels: string[] }> {
+  async getEmailLabels(): Promise<{
+    folders: string[];
+    labels: string[];
+    user_labels?: string[];
+    system_labels?: string[];
+    custom_folders?: string[];
+    gmail_labels_count?: number;
+    custom_rules_count?: number;
+  }> {
     const res = await fetch(`${API_BASE}/emails/folders`);
     if (!res.ok) throw new Error("Không thể tải danh sách thư mục");
     return res.json();
@@ -278,6 +286,109 @@ export const api = {
   async deleteFolderRule(ruleId: string): Promise<any> {
     const res = await fetch(`${API_BASE}/emails/rules/${ruleId}`, { method: "DELETE" });
     if (!res.ok) throw new Error("Không thể xóa luật phân loại");
+    return res.json();
+  },
+
+  // ── Hybrid Email Classification API ──────────────────────────────────────
+
+  async classifyEmail(emailId: string, forceReclassify = false): Promise<any> {
+    const res = await fetch(`${API_BASE}/classifications/classify/${emailId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ force_reclassify: forceReclassify }),
+    });
+    if (!res.ok) throw new Error("Không thể phân loại email");
+    return res.json();
+  },
+
+  async previewClassification(data: { email_id?: string; sender_email?: string; subject?: string; body?: string }): Promise<any> {
+    const res = await fetch(`${API_BASE}/classifications/preview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Không thể preview phân loại");
+    return res.json();
+  },
+
+  async reprocessClassification(emailIds?: string[], resetManual = true, reclassifyAll = true): Promise<any> {
+    const res = await fetch(`${API_BASE}/classifications/reprocess`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email_ids: emailIds, reset_manual: resetManual, reclassify_all: reclassifyAll }),
+    });
+    if (!res.ok) throw new Error("Không thể phân loại lại email");
+    return res.json();
+  },
+
+  async getClassificationStatus(): Promise<{
+    is_busy: boolean;
+    pending_jobs: number;
+    processing_jobs: number;
+    active_queue: number;
+    failed_jobs: number;
+    completed_jobs: number;
+    total_emails: number;
+    classified_emails: number;
+  }> {
+    const res = await fetch(`${API_BASE}/classifications/status`);
+    if (!res.ok) throw new Error("Không thể tải trạng thái phân loại");
+    return res.json();
+  },
+
+  async triggerClassificationProcessNow(): Promise<any> {
+    const res = await fetch(`${API_BASE}/classifications/process-now`, { method: "POST" });
+    if (!res.ok) throw new Error("Không thể kích hoạt phân loại ngay");
+    return res.json();
+  },
+
+  async getClassificationLogs(emailId?: string, limit = 50): Promise<any> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (emailId) params.set("email_id", emailId);
+    const res = await fetch(`${API_BASE}/classifications/logs?${params}`);
+    if (!res.ok) throw new Error("Không thể tải lịch sử phân loại");
+    return res.json();
+  },
+
+  async submitClassificationFeedback(data: {
+    email_id: string;
+    predicted_folder?: string;
+    corrected_folder: string;
+    feedback_type?: string;
+    classification_log_id?: string;
+  }): Promise<any> {
+    const res = await fetch(`${API_BASE}/classifications/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Không thể gửi phản hồi");
+    return res.json();
+  },
+
+  async moveEmailFolder(emailId: string, folderName: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/classifications/emails/${emailId}/folder`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folder_name: folderName }),
+    });
+    if (!res.ok) throw new Error("Không thể chuyển folder");
+    return res.json();
+  },
+
+  async getSuggestedEmails(limit = 20): Promise<any> {
+    const res = await fetch(`${API_BASE}/classifications/emails/suggested?limit=${limit}`);
+    if (!res.ok) throw new Error("Không thể tải email đề xuất");
+    return res.json();
+  },
+
+  async confirmClassificationSuggestion(emailId: string, accept: boolean, correctedFolder?: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/classifications/emails/${emailId}/confirm`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accept, corrected_folder: correctedFolder }),
+    });
+    if (!res.ok) throw new Error("Không thể xác nhận đề xuất");
     return res.json();
   },
 
@@ -351,6 +462,30 @@ export const api = {
   async reloadOllamaModel(): Promise<any> {
     const res = await fetch(`${API_BASE}/feedback/reload-model`, { method: "POST" });
     if (!res.ok) throw new Error("Không thể tải lại mô hình Ollama");
+    return res.json();
+  },
+
+  async getGmailStatus(): Promise<any> {
+    const res = await fetch(`${API_BASE}/emails/gmail/status`);
+    if (!res.ok) throw new Error("Không thể kiểm tra trạng thái Gmail");
+    return res.json();
+  },
+
+  async syncGmailFolders(): Promise<{ success: boolean; synced: string[]; failed: string[]; message: string }> {
+    const res = await fetch(`${API_BASE}/emails/folders/sync-gmail`, { method: "POST" });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Không thể đồng bộ nhãn Gmail");
+    }
+    return res.json();
+  },
+
+  async importGmailLabels(): Promise<{ success: boolean; imported: string[]; count: number; message: string }> {
+    const res = await fetch(`${API_BASE}/emails/folders/import-gmail`, { method: "POST" });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Không thể nhập nhãn từ Gmail");
+    }
     return res.json();
   },
 };

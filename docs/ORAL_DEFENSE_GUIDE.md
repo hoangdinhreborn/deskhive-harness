@@ -573,13 +573,9 @@ Mỗi khi nhận một câu hỏi hóc búa, hãy trả lời theo cấu trúc c
 > **"Dịch vụ `EmailPoller` chạy nền theo cơ chế Outbound Polling. Tại sao không dùng Webhook cho nhanh và tiết kiệm tài nguyên mà lại phải quét định kỳ (Polling)?"**
 
 - **Thầy cô thực sự đang soi gì?** Khả năng phân tích kiến trúc mạng (Network Topology & Security Constraints).
-- **Kịch bản phản biện đỉnh cao**:
-  > *"Dạ thưa Thầy/Cô, việc chọn **Outbound Polling** thay vì Webhook là quyết định bắt buộc xuất phát từ bài toán bảo mật của hệ thống Local:*
-  > 
-  > - * **Hạn chế chết người của Webhook**: Để Google gửi được Webhook về máy chủ nội bộ, máy tính đó bắt buộc phải có **IP tĩnh công khai (Public Static IP)** hoặc phải mở port NAT Router, hoặc phải dùng công cụ tạo đường hầm như Ngrok. Việc mở cổng vào mạng nội bộ là điều tối kỵ trong bảo mật doanh nghiệp vì tạo ra bề mặt tấn công cho hacker.*
-  > - * **Ưu thế của Outbound Polling**: Hệ thống chủ động mở kết nối ra ngoài (Outbound HTTPS port 443) tới Google API theo chu kỳ 5 phút/lần. Tường lửa doanh nghiệp luôn cho phép luồng Outbound này mà không cần mở bất kỳ port Inbound nào.*
-  > - * **Tiết kiệm tài nguyên**: Chu kỳ quét dùng `APScheduler BackgroundScheduler` chạy trên luồng ngầm siêu nhẹ, mỗi lần gọi API chỉ tốn chưa tới 200ms và không hề gây chiếm dụng CPU hay RAM của hệ thống ạ."*
-- **Dẫn chứng tài liệu**: Mở `docs/OAUTH_SETUP.md` phần 0 ("Làm rõ về Outbound Polling").
+- **Câu trả lời mẫu**
+  > Dạ, backend chạy cục bộ nên nhóm chọn để `EmailPoller` chủ động gọi Gmail API qua HTTPS. Cách triển khai này dùng kết nối đi ra ngoài và phát hiện thư mới theo chu kỳ quét. Nhóm đặt mặc định 5 phút và dùng APScheduler để chạy nền. Sau khi thư được lưu, worker phân loại theo chu kỳ riêng 1 phút. Màn hình Hộp thư kiểm tra thay đổi mỗi 5 giây khi đang mở. Khi cần demo, nút **Quét Ngầm Outbound** chạy ngay một vòng nhận thư.
+- Xem [luồng Hybrid đang triển khai](HYBRID_EMAIL_CLASSIFICATION_PROPOSAL.md#1-luồng-nhận-và-phân-loại-email).
 
 ---
 
@@ -649,11 +645,11 @@ Khi giáo viên muốn thử thách xem bạn có thực sự viết code hay kh
 | Thời điểm | Hạng mục kiểm tra | Lệnh thực thi / Thao tác | Mục đích |
 | :--- | :--- | :--- | :--- |
 | **T - 60 phút** | **Làm ấm mô hình AI (Pre-warm)** | Chạy thử 1 câu chat bất kỳ trên Web | Tránh việc khi thầy cô bấm thử, mô hình bị 'Cold-start' mất 10s nạp trọng số từ ổ cứng lên VRAM. |
-| **T - 45 phút** | **Chạy bộ kiểm thử tự động** | `.\backend\.venv\Scripts\python.exe -m pytest backend/tests/ -v` | Đảm bảo 11/11 bài test PASS toàn bộ, sẵn sàng mở kết quả test cho thầy xem. |
-| **T - 30 phút** | **Kiểm tra trạng thái Ollama & Port** | Truy cập `http://localhost:8000/api/chat/status` | Xác nhận JSON trả về `"ollama_connected": true`. |
-| **T - 20 phút** | **Dọn sạch rác CSDL & Mẫu demo** | Reset file `data/assistant.db` về trạng thái sạch sẽ | Không để lại các câu chat linh tinh hoặc dữ liệu rác trong quá trình code thử nghiệm. |
+| **T - 45 phút** | **Chạy bộ kiểm thử tự động** | [Chạy pytest với SQLite tạm](../README.md#kiểm-thử) | Ghi nhận kết quả của lần chạy. |
+| **T - 30 phút** | **Kiểm tra trạng thái Ollama & Port** | Truy cập `http://127.0.0.1:8000/api/chat/status` | Khi chạy Ollama, kiểm tra trường `ollama_status.connected`. |
+| **T - 20 phút** | **Chuẩn bị CSDL và mẫu demo** | Dùng SQLite riêng cho buổi demo | Có sẵn email và thư mục mẫu để trình bày. |
 | **T - 15 phút** | **Chuẩn bị sẵn 3 file Test 'Thần thánh'** | Đặt tại thư mục `Desktop/Demo_Files/`: <br>1. `hop_dong_chuan.pdf` (PDF chữ nét)<br>2. `bien_ban_scan.pdf` (PDF scan test OCR)<br>3. `thu_moi_hop.eml` (File mail chuẩn) | Khi thầy bảo 'đưa tài liệu mẫu vào đây', kéo thả ngay trong 1 giây, không mất thời gian đi tìm. |
-| **T - 5 phút** | **Mở sẵn các Tab cửa sổ cần thiết** | 1. Web Dashboard (`localhost:8000`)<br>2. VS Code trỏ sẵn `orchestrator.py`<br>3. Terminal chạy backend log thời gian thực | Phong thái tự tin, chuyên nghiệp, không lúng túng. |
+| **T - 5 phút** | **Mở sẵn các cửa sổ demo** | 1. [Web Dashboard](http://localhost:3000/)<br>2. Mã nguồn orchestrator và worker<br>3. Terminal backend | Minh họa được cả giao diện và luồng xử lý. |
 
 ---
 

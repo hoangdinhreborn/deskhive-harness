@@ -16,6 +16,8 @@ interface ChatViewProps {
   onSelectAgent: (agent: string) => void;
   attachedFile: File | null;
   onAttachFile: (file: File | null) => void;
+  draft: string;
+  onDraftChange: React.Dispatch<React.SetStateAction<string>>;
 }
 
 export function ChatView({
@@ -28,6 +30,8 @@ export function ChatView({
   onSelectAgent,
   attachedFile,
   onAttachFile,
+  draft,
+  onDraftChange,
 }: ChatViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
@@ -179,6 +183,8 @@ export function ChatView({
 
       {/* Zone 4: Adaptive Composer */}
       <Composer
+        draft={draft}
+        onDraftChange={onDraftChange}
         onSendMessage={onSendMessage}
         isLoading={isLoading}
         selectedAgent={selectedAgent}

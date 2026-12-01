@@ -66,3 +66,24 @@ def test_email_folders_endpoint():
     data = response.json()
     assert "folders" in data
     assert len(data["folders"]) > 0
+
+
+def test_groq_and_gemini_fallback_dispatch(monkeypatch):
+    from unittest.mock import patch
+    from app.config import settings
+    from app.llm.ollama import chat_with_llm, check_ollama_status
+
+    monkeypatch.setattr(settings, "llm_provider", "groq")
+    monkeypatch.setattr(settings, "groq_api_key", "gsk_test123")
+    monkeypatch.setattr(settings, "groq_model", "openai/gpt-oss-120b")
+    monkeypatch.setattr(settings, "gemini_api_key", "AIzaSy_test123")
+
+    status = check_ollama_status()
+    assert status["connected"] is True
+    assert "Groq" in status["target_model"]
+
+    # Mock call_openai_compatible_api to simulate Groq response
+    with patch("app.llm.ollama.call_openai_compatible_api", return_value=("<think>reasoning</think>Hello from Groq", "reasoning", "Hello from Groq", 0.5)):
+        res = chat_with_llm("test message")
+        assert res.content == "Hello from Groq"
+        assert res.thought == "reasoning"

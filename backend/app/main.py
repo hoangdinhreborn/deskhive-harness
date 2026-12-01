@@ -12,8 +12,10 @@ from app.api.calendar import router as calendar_router
 from app.api.solutions import router as solutions_router
 from app.api.feedback import router as feedback_router
 from app.api.tasks import router as tasks_router
+from app.api.classification import router as classification_router
 from app.database.database import init_db
 from app.services.email_poller import email_poller
+from app.services.classification_worker import classification_worker
 
 
 @asynccontextmanager
@@ -25,10 +27,28 @@ async def lifespan(app: FastAPI):
         email_poller.start()
     except Exception as exc:
         pass
+    # Start classification worker (processes classification_jobs queue)
+    try:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        _cls_scheduler = BackgroundScheduler()
+        _cls_scheduler.add_job(
+            classification_worker.process_pending_jobs,
+            "interval",
+            minutes=1,
+            id="classification_worker_job",
+            replace_existing=True,
+        )
+        _cls_scheduler.start()
+    except Exception:
+        pass
     yield
     # Shutdown poller on application termination
     try:
         email_poller.stop()
+    except Exception:
+        pass
+    try:
+        _cls_scheduler.shutdown(wait=False)
     except Exception:
         pass
 
@@ -57,6 +77,7 @@ app.include_router(calendar_router)
 app.include_router(solutions_router)
 app.include_router(feedback_router)
 app.include_router(tasks_router)
+app.include_router(classification_router)
 
 # Mount static folder
 static_path = Path(__file__).parent / "static"

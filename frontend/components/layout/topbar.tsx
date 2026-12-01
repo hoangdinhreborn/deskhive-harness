@@ -17,7 +17,7 @@ import { useTheme } from "next-themes";
 
 interface TopbarProps {
   status: SystemStatus | null;
-  upcomingData: UpcomingEventsResponse | null;
+  upcomingData: UpcomingEventsResponse | null | undefined;
   onRefreshNotifications: () => void;
   onNavigateToCalendar: () => void;
   onOpenModelModal: () => void;
@@ -35,7 +35,10 @@ export function Topbar({
   onToggleSidebar,
 }: TopbarProps) {
   const { theme, setTheme } = useTheme();
-  const isOnline = status?.ollama_status?.connected ?? false;
+  const isOnline = status?.ollama_status?.connected;
+  const modelStatusClass = status === null
+    ? "bg-slate-400"
+    : isOnline ? "bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]" : "bg-amber-500";
   const modelName = status?.ollama_status?.target_model || "deepseek-r1:8b";
 
   return (
@@ -75,11 +78,7 @@ export function Topbar({
           onClick={onOpenModelModal}
           className="flex items-center space-x-2 bg-white/60 hover:bg-white/90 dark:bg-slate-800/60 dark:hover:bg-slate-800/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/70 dark:border-white/10 transition-all duration-200 shadow-glass-sm hover:shadow-glass hover:-translate-y-0.5 group"
         >
-          <span
-            className={`w-2 h-2 rounded-full ${
-              isOnline ? "bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]" : "bg-amber-500"
-            }`}
-          />
+          <span className={`w-2 h-2 rounded-full ${modelStatusClass}`} />
           <span className="font-mono text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white font-medium">
             {modelName}
           </span>

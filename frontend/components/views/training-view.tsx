@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { DashboardLoading } from "@/components/layout/dashboard-loading";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,20 +27,23 @@ export function TrainingView() {
     with_corrections_count: 0,
   });
   const [history, setHistory] = useState<FeedbackRecord[]>([]);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isTraining, setIsTraining] = useState(false);
   const [trainingLogs, setTrainingLogs] = useState<string[]>([
     "> Sẵn sàng thu nhận dữ liệu feedback con người. Nhấn [Train DPO Ngay] để kích hoạt chu trình.",
   ]);
 
   const loadData = async () => {
-    try {
-      const st = await api.getFeedbackStats();
-      setStats(st);
-      const hist = await api.getFeedbackList(1, 10);
-      setHistory(hist.items || []);
-    } catch (e: any) {
-      console.warn("Lỗi tải thông số training:", e);
+    const [statsResult, historyResult] = await Promise.allSettled([
+      api.getFeedbackStats(),
+      api.getFeedbackList(1, 10),
+    ]);
+    if (statsResult.status === "fulfilled") setStats(statsResult.value);
+    if (historyResult.status === "fulfilled") setHistory(historyResult.value.items || []);
+    if (statsResult.status === "rejected" || historyResult.status === "rejected") {
+      toast.error("Không thể tải dữ liệu huấn luyện");
     }
+    setIsInitialLoading(false);
   };
 
   useEffect(() => {
@@ -85,6 +89,10 @@ export function TrainingView() {
       toast.error(e.message || "Lỗi tải lại mô hình");
     }
   };
+
+  if (isInitialLoading) {
+    return <DashboardLoading message="Đang tải dữ liệu huấn luyện…" />;
+  }
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6 space-y-6">

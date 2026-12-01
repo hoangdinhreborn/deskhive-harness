@@ -8,7 +8,7 @@ import { Bell, Calendar, RefreshCw, ArrowRight } from "lucide-react";
 import { UpcomingEventsResponse } from "@/types";
 
 interface NotificationPopoverProps {
-  data: UpcomingEventsResponse | null;
+  data: UpcomingEventsResponse | null | undefined;
   onRefresh: () => void;
   onNavigateToCalendar: () => void;
 }
@@ -22,11 +22,14 @@ export function NotificationPopover({
   const imminent = data?.imminent_count || 0;
 
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => {
+      if (open) onRefresh();
+    }}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
           size="icon"
+          aria-label="Thông báo nhắc hẹn"
           className="relative text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-800/60 backdrop-blur-sm transition-all"
         >
           <Bell className="h-4 w-4" />
@@ -62,7 +65,9 @@ export function NotificationPopover({
         </div>
 
         <div className="max-h-72 overflow-y-auto divide-y divide-white/40 dark:divide-white/5 text-xs">
-          {!data || data.items.length === 0 ? (
+          {data === undefined ? (
+            <div role="status" className="p-6 text-center text-slate-500">Đang tải lịch nhắc…</div>
+          ) : !data || data.items.length === 0 ? (
             <div className="p-6 text-center text-slate-400">Không có lịch hẹn nào sắp tới</div>
           ) : (
             data.items.slice(0, 5).map((ev) => (

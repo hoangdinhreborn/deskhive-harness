@@ -112,6 +112,13 @@ export interface ProcessedEmail {
   pdf_summary?: string | null;
   calendar_hint?: string;
   issue_description?: string;
+  // Hybrid Classification
+  classification_status?: string; // PENDING | CLASSIFIED | SUGGESTED | UNCLASSIFIED | FAILED | MANUAL
+  classification_method?: string; // RULE_BASED | AI_BASED | MANUAL
+  is_manually_classified?: boolean;
+  confidence_score?: number | null;
+  suggested_folder?: string | null;
+  classified_at?: string | null;
 }
 
 export interface EmailFolderRule {
@@ -122,6 +129,29 @@ export interface EmailFolderRule {
   senders: string[];
   color?: string;
   auto_apply_gmail_label?: boolean;
+  // Hybrid Classification Fields
+  priority?: number;
+  rule_operator?: "AND" | "OR";
+  rule_enabled?: boolean;
+  ai_enabled?: boolean;
+  auto_classify?: boolean;
+  created_at?: string;
+}
+
+export interface ClassificationLog {
+  id: string;
+  email_id: string;
+  email_subject?: string;
+  sender?: string;
+  sender_email?: string;
+  previous_folder?: string;
+  target_folder?: string;
+  method?: string;
+  confidence?: number;
+  reason?: string;
+  detected_intent?: string;
+  status: string;
+  processing_time_ms?: number;
   created_at?: string;
 }
 

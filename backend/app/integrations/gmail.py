@@ -5,14 +5,20 @@ import json
 import logging
 from pathlib import Path
 import re
+import socket
+import ssl
+from threading import Lock, local
+import time
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
+from google_auth_httplib2 import AuthorizedHttp
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
+from googleapiclient.http import build_http
 
 from app.config import resolve_path, settings
 from app.schemas.email import EmailAttachment, EmailMessage
@@ -20,6 +26,12 @@ from app.schemas.email import EmailAttachment, EmailMessage
 logger = logging.getLogger(__name__)
 
 SCOPES_GMAIL = [
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/gmail.send",
+    "https://www.googleapis.com/auth/gmail.modify",
+    "https://www.googleapis.com/auth/gmail.labels",
+]
+REQUIRED_BASE_SCOPES = [
     "https://www.googleapis.com/auth/gmail.readonly",
     "https://www.googleapis.com/auth/gmail.send",
 ]
@@ -75,8 +87,12 @@ class GmailService:
         self.creds_path = self._resolve_credentials_path()
         self.token_path = resolve_path(settings.google_gmail_token_path)
         self._bootstrap_token_from_env()
-        self._service = None
+        # Gmail resources retain a mutable httplib2 transport with cached sockets.
+        self._thread = local()
+        self._token_lock = Lock()
         self.last_next_page_token: Optional[str] = None
+        self._labels_cache: Optional[List[Dict[str, Any]]] = None
+        self._labels_cache_time: float = 0.0
 
     def _bootstrap_token_from_env(self) -> None:
         if self.token_path.exists():
@@ -181,40 +197,61 @@ class GmailService:
 
     def _load_creds(self, refresh: bool = True) -> Optional[Credentials]:
         """Loads stored credentials; returns None if missing, lacking scopes, or unrefreshable."""
-        if not self.token_path.exists():
-            self._bootstrap_token_from_env()
-        if not self.token_path.exists():
-            return None
-        try:
-            creds = Credentials.from_authorized_user_file(str(self.token_path))
-        except Exception as e:
-            logger.warning(f"Không thể đọc file token Gmail: {e}")
-            return None
-
-        if not creds.has_scopes(SCOPES_GMAIL):
-            logger.info("Token Gmail thiếu scope (cần gmail.readonly + gmail.send). Cần đăng nhập lại.")
-            return None
-
-        if creds.valid:
-            return creds
-        if creds.expired and creds.refresh_token:
-            if not refresh:
-                return creds
-            try:
-                logger.info("Đang tự động làm mới token Gmail...")
-                creds.refresh(Request())
-                self._save_creds(creds)
-                return creds
-            except Exception as exc:
-                logger.warning(f"Làm mới token Gmail thất bại: {exc}. Cần xác thực lại.")
+        with self._token_lock:
+            if not self.token_path.exists():
+                self._bootstrap_token_from_env()
+            if not self.token_path.exists():
                 return None
-        return None
+            try:
+                creds = Credentials.from_authorized_user_file(str(self.token_path))
+            except Exception as e:
+                logger.warning(f"Không thể đọc file token Gmail: {e}")
+                return None
+
+            if not creds.has_scopes(REQUIRED_BASE_SCOPES):
+                logger.info("Token Gmail thiếu scope cơ bản (cần gmail.readonly + gmail.send). Cần đăng nhập lại.")
+                return None
+
+            if creds.valid:
+                return creds
+            if creds.expired and creds.refresh_token:
+                if not refresh:
+                    return creds
+                try:
+                    logger.info("Đang tự động làm mới token Gmail...")
+                    creds.refresh(Request())
+                    self._save_creds(creds)
+                    return creds
+                except Exception as exc:
+                    logger.warning(f"Làm mới token Gmail thất bại: {exc}. Cần xác thực lại.")
+            return None
 
     def is_authenticated(self) -> bool:
         return self._load_creds(refresh=False) is not None
 
-    def authenticate(self, interactive: bool = False, port: Optional[int] = None) -> Any:
-        creds = self._load_creds()
+    def has_modify_scope(self) -> bool:
+        """Kiểm tra token có quyền gmail.modify để tạo nhãn và di chuyển email trên Gmail hay không."""
+        try:
+            creds = self._load_creds(refresh=False)
+            if not creds:
+                return False
+            return creds.has_scopes(["https://www.googleapis.com/auth/gmail.modify"])
+        except Exception:
+            return False
+
+    def authenticate(
+        self,
+        interactive: bool = False,
+        port: Optional[int] = None,
+        force: bool = False,
+    ) -> Any:
+        creds = None if force else self._load_creds()
+
+        # Nếu yêu cầu xác thực tương tác (interactive), kiểm tra đầy đủ các quyền SCOPES_GMAIL.
+        # Nếu thiếu quyền (đặc biệt là gmail.modify hoặc gmail.labels), kích hoạt OAuth để người dùng cấp bổ sung.
+        if creds and interactive and not creds.has_scopes(SCOPES_GMAIL):
+            logger.info("Token hiện tại thiếu các scope mở rộng (gmail.modify/gmail.labels). Cần xác thực lại qua OAuth...")
+            creds = None
 
         if not creds:
             if not interactive:
@@ -237,22 +274,29 @@ class GmailService:
             logger.info("Khởi động xác thực OAuth Gmail qua trình duyệt...")
             flow = InstalledAppFlow.from_client_secrets_file(str(self.creds_path), SCOPES_GMAIL)
             creds = flow.run_local_server(port=oauth_port, open_browser=True)
-            self._save_creds(creds)
+            with self._token_lock:
+                self._save_creds(creds)
 
-        self._service = build("gmail", "v1", credentials=creds, cache_discovery=False)
-        return self._service
+        http = build_http()
+        http.timeout = 30.0
+        authorized_http = AuthorizedHttp(creds, http=http)
+        service = build("gmail", "v1", http=authorized_http, cache_discovery=False)
+        self._thread.service = service
+        return service
 
     def get_service(self, force_refresh: bool = False):
         if force_refresh:
-            self._service = None
-        if not self._service:
-            self.authenticate(interactive=False)
-        return self._service
+            self._thread.service = None
+        service = getattr(self._thread, "service", None)
+        if service is None:
+            return self.authenticate(interactive=False)
+        return service
 
-    def _execute_with_retry(self, fn, max_retries: int = 2):
+    def _execute_with_retry(self, fn, max_retries: int = 3):
         """
         Executes a Gmail API operation with automatic recovery against stale SSL sockets,
-        [SSL: RECORD_LAYER_FAILURE], BrokenPipeError, ConnectionResetError, and transient timeouts.
+        [SSL: RECORD_LAYER_FAILURE], BrokenPipeError, ConnectionResetError, socket timeouts,
+        and transient network dropouts.
         """
         last_exc = None
         for attempt in range(max_retries + 1):
@@ -262,26 +306,48 @@ class GmailService:
             except Exception as exc:
                 last_exc = exc
                 exc_str = str(exc).lower()
-                is_ssl_or_conn = any(
-                    err in exc_str
-                    for err in [
-                        "record_layer_failure",
-                        "ssl",
-                        "broken pipe",
-                        "connection reset",
-                        "connection aborted",
-                        "timeout",
-                        "handshake",
-                        "eof occurred in violation of protocol",
-                        "transport",
-                    ]
+                is_ssl_or_conn = (
+                    isinstance(
+                        exc,
+                        (
+                            socket.timeout,
+                            TimeoutError,
+                            ssl.SSLError,
+                            ConnectionError,
+                            BrokenPipeError,
+                            ConnectionResetError,
+                            OSError,
+                        ),
+                    )
+                    or any(
+                        err in exc_str
+                        for err in [
+                            "record_layer_failure",
+                            "ssl",
+                            "broken pipe",
+                            "connection reset",
+                            "connection aborted",
+                            "connection refused",
+                            "timeout",
+                            "timed out",
+                            "time out",
+                            "read operation",
+                            "handshake",
+                            "eof occurred",
+                            "transport",
+                            "remotedisconnected",
+                            "temporary failure",
+                            "network is unreachable",
+                        ]
+                    )
                 )
                 if is_ssl_or_conn and attempt < max_retries:
+                    backoff = 1.0 * (attempt + 1)
                     logger.warning(
-                        f"Gmail API gặp lỗi kết nối/SSL ({exc}), đang làm mới kết nối và thử lại (lần {attempt + 1}/{max_retries})..."
+                        f"Gmail API gặp lỗi kết nối/SSL/timeout ({exc}), đang làm mới kết nối và thử lại sau {backoff}s (lần {attempt + 1}/{max_retries})..."
                     )
-                    self._service = None
-                    time.sleep(0.5)
+                    self._thread.service = None
+                    time.sleep(backoff)
                     continue
                 raise last_exc
 
@@ -365,9 +431,12 @@ class GmailService:
         Supports page_token for incremental scanning and resilient SSL retries.
         """
         self.last_next_page_token = None
-        lbl_clean = label.strip() if label else "INBOX"
-        lbl_expr = f'"{lbl_clean}"' if " " in lbl_clean else lbl_clean
-        query = f"is:unread label:{lbl_expr}" if unread_only else f"label:{lbl_expr}"
+        if label and label.strip().upper() == "ALL":
+            query = "is:unread" if unread_only else ""
+        else:
+            lbl_clean = label.strip() if label else "INBOX"
+            lbl_expr = f'"{lbl_clean}"' if " " in lbl_clean else lbl_clean
+            query = f"is:unread label:{lbl_expr}" if unread_only else f"label:{lbl_expr}"
 
         try:
             def _list_call(svc):
@@ -501,12 +570,23 @@ class GmailService:
         return results
 
     # ------------------------------------------------------------------ label management
-    def list_user_labels(self) -> List[Dict[str, Any]]:
-        """Lists all labels available in user's Gmail account with SSL auto-recovery."""
+    def list_user_labels(self, force_refresh: bool = False) -> List[Dict[str, Any]]:
+        """Lists all labels available in user's Gmail account with cache and SSL/timeout auto-recovery."""
+        # 1. Trả về từ cache nếu còn hạn (TTL = 30s) và không ép làm mới
+        if not force_refresh and self._labels_cache is not None:
+            if time.time() - self._labels_cache_time < 30.0:
+                return self._labels_cache
+
         try:
             res = self._execute_with_retry(lambda s: s.users().labels().list(userId="me").execute())
-            return res.get("labels", [])
+            labels = res.get("labels", [])
+            self._labels_cache = labels
+            self._labels_cache_time = time.time()
+            return labels
         except Exception as exc:
+            if self._labels_cache:
+                logger.warning(f"Lỗi khi lấy danh sách nhãn Gmail ({exc}), dùng dữ liệu nhãn trong bộ nhớ đệm.")
+                return self._labels_cache
             logger.warning(f"Lỗi khi lấy danh sách nhãn Gmail: {exc}")
             return []
 
@@ -514,6 +594,14 @@ class GmailService:
         """Finds existing Gmail label by name or creates it if not found with SSL auto-recovery."""
         if not label_name or label_name.upper() in ["INBOX", "SENT", "TRASH", "SPAM", "STARRED", "IMPORTANT"]:
             return label_name.upper()
+
+        if not self.has_modify_scope():
+            logger.warning(
+                f"[Gmail API] Token hiện tại thiếu scope 'https://www.googleapis.com/auth/gmail.modify'. "
+                f"Không thể tạo nhãn '{label_name}' trên Gmail. "
+                f"Vui lòng chạy lại xác thực: {AUTH_HINT}"
+            )
+            return None
 
         try:
             labels = self.list_user_labels()
@@ -530,25 +618,38 @@ class GmailService:
             created = self._execute_with_retry(
                 lambda s: s.users().labels().create(userId="me", body=body).execute()
             )
+            self._labels_cache = None
             logger.info(f"Đã tạo nhãn Gmail mới: '{label_name}' (id={created.get('id')})")
             return created.get("id")
         except Exception as exc:
             logger.warning(f"Không thể tạo/truy vấn nhãn Gmail '{label_name}': {exc}")
             return None
 
-    def add_label_to_message(self, message_id: str, label_name: str) -> bool:
+    def add_label_to_message(self, message_id: str, label_name: str, remove_inbox: bool = False) -> bool:
         """Attaches a label to a Gmail message by ID with SSL auto-recovery."""
         clean_id = message_id.replace("gmail-", "").strip()
+        if not self.has_modify_scope():
+            logger.warning(
+                f"[Gmail API] Token hiện tại thiếu scope 'https://www.googleapis.com/auth/gmail.modify'. "
+                f"Không thể gắn nhãn '{label_name}' cho email '{clean_id}'. "
+                f"Vui lòng chạy lại xác thực: {AUTH_HINT}"
+            )
+            return False
+
         try:
             label_id = self.get_or_create_label(label_name)
             if not label_id:
                 return False
 
+            modify_body: Dict[str, Any] = {"addLabelIds": [label_id]}
+            if remove_inbox and label_name.upper() != "INBOX":
+                modify_body["removeLabelIds"] = ["INBOX"]
+
             self._execute_with_retry(
                 lambda s: s.users().messages().modify(
                     userId="me",
                     id=clean_id,
-                    body={"addLabelIds": [label_id]},
+                    body=modify_body,
                 ).execute()
             )
             logger.info(f"Đã gắn nhãn '{label_name}' cho email '{clean_id}'.")

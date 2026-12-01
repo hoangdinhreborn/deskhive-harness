@@ -104,35 +104,165 @@ def get_available_local_model() -> Optional[str]:
     return "deepseek-r1:8b"
 
 
+def call_openai_compatible_api(
+    base_url: str,
+    api_key: str,
+    model: str,
+    messages: List[Dict[str, str]],
+    temperature: float = 0.6,
+    timeout: float = 60.0,
+    extra_headers: Optional[Dict[str, str]] = None,
+) -> Tuple[str, str, str, float]:
+    """
+    Calls an OpenAI-compatible API endpoint (Groq Cloud, Gemini API, OpenRouter).
+    Returns (raw_text, thought, content, elapsed_seconds).
+    """
+    url = f"{base_url.rstrip('/')}/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {api_key.strip()}",
+        "Content-Type": "application/json",
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+    }
+
+    t0 = time.perf_counter()
+    with httpx.Client(timeout=timeout) as client_http:
+        resp = client_http.post(url, headers=headers, json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+        raw_text = data.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
+        elapsed = time.perf_counter() - t0
+        thought, content = parse_thinking_and_content(raw_text)
+        return raw_text, thought, content, elapsed
+
+
 def chat_with_llm(
     message: str,
     system_prompt: Optional[str] = None,
     history: Optional[List[Dict[str, str]]] = None,
     model: Optional[str] = None,
     temperature: float = 0.6,
+    *,
+    ollama_json_mode: bool = False,
 ) -> LLMResponse:
     """
-    Sends message to the local LLM (DeepSeek-R1) and returns structured response
-    including the reasoning process (<think> trace).
+    Dispatches prompt to the active LLM provider (Groq Cloud, Gemini API, or Ollama Local)
+    with automatic multi-level fallback mechanism and thinking trace extraction.
     """
-    chosen_model = model or settings.ollama_model
     messages: List[Dict[str, str]] = []
-
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
-
     if history:
         messages.extend(history)
-
     messages.append({"role": "user", "content": message})
+
+    provider = settings.llm_provider.lower().strip()
+    use_groq = provider == "groq" or (provider == "auto" and bool(settings.groq_api_key.strip()))
+    use_gemini = provider == "gemini" or (provider == "auto" and bool(settings.gemini_api_key.strip()) and not bool(settings.groq_api_key.strip()))
+
+    # --- 1. GROQ CLOUD (Primary) & Fallback Chain ---
+    if use_groq and settings.groq_api_key.strip():
+        groq_models = [model or settings.groq_model]
+        fallback_models = [m.strip() for m in settings.groq_fallback_models.split(",") if m.strip()]
+        for fm in fallback_models:
+            if fm not in groq_models:
+                groq_models.append(fm)
+
+        last_groq_err = None
+        for g_model in groq_models:
+            try:
+                logger.info(f"Đang gửi yêu cầu tới Groq Cloud model '{g_model}'...")
+                raw_text, thought, content, elapsed = call_openai_compatible_api(
+                    base_url=settings.groq_base_url,
+                    api_key=settings.groq_api_key,
+                    model=g_model,
+                    messages=messages,
+                    temperature=temperature,
+                    timeout=settings.ollama_timeout,
+                )
+                logger.info(f"Groq Cloud ('{g_model}') phản hồi thành công trong {elapsed:.2f}s.")
+                return LLMResponse(raw=raw_text, thought=thought, content=content, elapsed_seconds=elapsed)
+            except Exception as exc:
+                last_groq_err = exc
+                logger.warning(f"Groq model '{g_model}' gặp sự cố / hết hạn mức: {exc}. Đang chuyển model tiếp theo...")
+
+        # Fallback 1: Google Gemini API
+        if settings.gemini_api_key.strip():
+            try:
+                logger.info(f"Chuyển sang Fallback Google Gemini API ('{settings.gemini_model}')...")
+                raw_text, thought, content, elapsed = call_openai_compatible_api(
+                    base_url=settings.gemini_base_url,
+                    api_key=settings.gemini_api_key,
+                    model=settings.gemini_model,
+                    messages=messages,
+                    temperature=temperature,
+                    timeout=settings.ollama_timeout,
+                )
+                logger.info(f"Gemini API phản hồi thành công trong {elapsed:.2f}s.")
+                return LLMResponse(raw=raw_text, thought=thought, content=content, elapsed_seconds=elapsed)
+            except Exception as gemini_exc:
+                logger.warning(f"Fallback Gemini API thất bại: {gemini_exc}")
+
+        # Fallback 2: OpenRouter Free
+        if settings.openrouter_api_key.strip():
+            try:
+                logger.info(f"Chuyển sang Fallback OpenRouter ('{settings.openrouter_model}')...")
+                raw_text, thought, content, elapsed = call_openai_compatible_api(
+                    base_url=settings.openrouter_base_url,
+                    api_key=settings.openrouter_api_key,
+                    model=settings.openrouter_model,
+                    messages=messages,
+                    temperature=temperature,
+                    timeout=settings.ollama_timeout,
+                    extra_headers={"HTTP-Referer": "http://localhost:3000", "X-Title": "Office-Agents"},
+                )
+                return LLMResponse(raw=raw_text, thought=thought, content=content, elapsed_seconds=elapsed)
+            except Exception as or_exc:
+                logger.warning(f"Fallback OpenRouter thất bại: {or_exc}")
+
+        if provider == "groq" and not settings.ollama_base_url:
+            err_msg = f"Lỗi Groq API: {last_groq_err}"
+            return LLMResponse(raw=err_msg, thought="", content=err_msg, elapsed_seconds=0.0)
+
+        logger.info("Toàn bộ Cloud LLM đã dùng hết hạn mức. Đang fallback về Ollama Local...")
+
+    # --- 2. GOOGLE GEMINI API (Primary if configured) ---
+    elif use_gemini and settings.gemini_api_key.strip():
+        try:
+            logger.info(f"Đang gửi yêu cầu tới Gemini API model '{settings.gemini_model}'...")
+            raw_text, thought, content, elapsed = call_openai_compatible_api(
+                base_url=settings.gemini_base_url,
+                api_key=settings.gemini_api_key,
+                model=settings.gemini_model,
+                messages=messages,
+                temperature=temperature,
+                timeout=settings.ollama_timeout,
+            )
+            logger.info(f"Gemini API phản hồi thành công trong {elapsed:.2f}s.")
+            return LLMResponse(raw=raw_text, thought=thought, content=content, elapsed_seconds=elapsed)
+        except Exception as exc:
+            logger.warning(f"Gemini API gặp sự cố: {exc}. Fallback về Ollama Local...")
+
+    # --- 3. LOCAL OLLAMA (Default / Ultimate Fallback) ---
+    chosen_model = model or settings.ollama_model
+    local_client = client
+    local_request: Dict[str, Any] = {
+        "messages": messages,
+        "options": {"temperature": temperature, "num_ctx": 8192},
+    }
+    if ollama_json_mode:
+        local_client = Client(host=settings.ollama_base_url, timeout=settings.ollama_timeout)
+        local_request.update(format="json", think=False)
 
     start_time = time.perf_counter()
     try:
-        response = client.chat(
-            model=chosen_model,
-            messages=messages,
-            options={"temperature": temperature, "num_ctx": 8192},
-        )
+        response = local_client.chat(model=chosen_model, **local_request)
         elapsed = time.perf_counter() - start_time
         raw_text = response["message"]["content"]
         thought, content = parse_thinking_and_content(raw_text)
@@ -152,11 +282,7 @@ def chat_with_llm(
                     f"Tự động chuyển đổi sang mô hình Local có sẵn: '{fallback}'"
                 )
                 try:
-                    fb_resp = client.chat(
-                        model=fallback,
-                        messages=messages,
-                        options={"temperature": temperature, "num_ctx": 8192},
-                    )
+                    fb_resp = local_client.chat(model=fallback, **local_request)
                     elapsed = time.perf_counter() - start_time
                     raw_text = fb_resp["message"]["content"]
                     thought, content = parse_thinking_and_content(raw_text)
@@ -246,8 +372,28 @@ def chat_with_llm_safe(
 
 def check_ollama_status() -> Dict[str, Any]:
     """
-    Verifies if Ollama is running and lists locally installed models.
+    Verifies LLM status (Groq Cloud / Gemini API / Local Ollama).
     """
+    provider = settings.llm_provider.lower().strip()
+    if provider == "groq" or (provider == "auto" and bool(settings.groq_api_key.strip())):
+        groq_models = [settings.groq_model] + [m.strip() for m in settings.groq_fallback_models.split(",") if m.strip()]
+        return {
+            "connected": True,
+            "target_model": f"Groq: {settings.groq_model}",
+            "target_model_installed": True,
+            "available_models": groq_models,
+            "provider": "groq",
+        }
+
+    if provider == "gemini" or (provider == "auto" and bool(settings.gemini_api_key.strip())):
+        return {
+            "connected": True,
+            "target_model": f"Gemini: {settings.gemini_model}",
+            "target_model_installed": True,
+            "available_models": [settings.gemini_model],
+            "provider": "gemini",
+        }
+
     try:
         with httpx.Client(timeout=3.0) as http_client:
             res = http_client.get(f"{settings.ollama_base_url}/api/tags")
@@ -263,15 +409,18 @@ def check_ollama_status() -> Dict[str, Any]:
                     "target_model": settings.ollama_model,
                     "target_model_installed": is_target_installed,
                     "available_models": models,
+                    "provider": "ollama",
                 }
             return {
                 "connected": False,
                 "error": f"Ollama HTTP {res.status_code}",
                 "available_models": [],
+                "provider": "ollama",
             }
     except Exception as exc:
         return {
             "connected": False,
             "error": str(exc),
             "available_models": [],
+            "provider": "ollama",
         }

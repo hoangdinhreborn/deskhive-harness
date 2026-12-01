@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Send,
@@ -19,6 +19,8 @@ interface ComposerProps {
   onSelectAgent: (agent: string) => void;
   attachedFile: File | null;
   onAttachFile: (file: File | null) => void;
+  draft: string;
+  onDraftChange: React.Dispatch<React.SetStateAction<string>>;
 }
 
 export function Composer({
@@ -28,23 +30,25 @@ export function Composer({
   onSelectAgent,
   attachedFile,
   onAttachFile,
+  draft: text,
+  onDraftChange: setText,
 }: ComposerProps) {
-  const [text, setText] = useState("");
   const [hasScheduleHint, setHasScheduleHint] = useState(false);
   const [scheduleText, setScheduleText] = useState("");
   const [isListening, setIsListening] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Auto-resize textarea
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    if (text) textarea.style.height = `${Math.min(textarea.scrollHeight, 180)}px`;
+  }, [text]);
+
   const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const val = e.target.value;
     setText(val);
-
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 180)}px`;
-    }
 
     // Schedule detection
     const schedulePattern = /(họp|lịch|deadline|nhắc|lúc|ngày|thứ|chiều nay|sáng mai|hôm nay)/i;
@@ -70,8 +74,6 @@ export function Composer({
     setText("");
     setHasScheduleHint(false);
     onAttachFile(null);
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
-
     await onSendMessage(msg, file || undefined, selectedAgent);
   };
 

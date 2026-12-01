@@ -32,6 +32,7 @@ def run_smoke_test(
     subject: str = None,
     auth_only: bool = False,
     no_inbox_check: bool = False,
+    force: bool = False,
 ):
     print("=" * 70)
     print("      GMAIL API OAUTH SMOKE TEST (XÁC THỰC & GỬI MAIL KIỂM THỬ)      ")
@@ -66,7 +67,11 @@ def run_smoke_test(
     # 2. Authenticate
     print("\n2. Xác thực tài khoản Gmail (OAuth 2.0)...")
     try:
-        service = gmail_service.authenticate(interactive=True)
+        need_reauth = force or not gmail_service.has_modify_scope()
+        if need_reauth:
+            print("   -> [LƯU Ý]: Token hiện tại thiếu quyền 'gmail.modify' (hoặc bạn dùng cờ --force).")
+            print("   -> Đang mở trình duyệt để bạn cấp quyền đầy đủ (Đọc, Gửi, Sửa nhãn, Quản lý thư mục)...")
+        service = gmail_service.authenticate(interactive=True, force=force)
         print("   -> Xác thực thành công!")
     except Exception as exc:
         print(f"   -> Lỗi xác thực: {exc}")
@@ -163,6 +168,7 @@ if __name__ == "__main__":
     parser.add_argument("--subject", type=str, default=None, help="Tiêu đề email")
     parser.add_argument("--auth-only", action="store_true", help="Chỉ thực hiện xác thực OAuth, không gửi email")
     parser.add_argument("--no-inbox-check", action="store_true", help="Không chờ kiểm tra thư đến trong INBOX")
+    parser.add_argument("--force", action="store_true", help="Bắt buộc xác thực lại tài khoản Gmail và làm mới token")
     args = parser.parse_args()
 
     run_smoke_test(
@@ -170,4 +176,5 @@ if __name__ == "__main__":
         subject=args.subject,
         auth_only=args.auth_only,
         no_inbox_check=args.no_inbox_check,
+        force=args.force,
     )

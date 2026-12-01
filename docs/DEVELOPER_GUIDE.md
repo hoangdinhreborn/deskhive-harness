@@ -1,78 +1,19 @@
 # HƯỚNG DẪN DÀNH CHO LẬP TRÌNH VIÊN (DEVELOPER GUIDE)
 
-Chào mừng bạn đến với mã nguồn của **Local Multi-Agent AI Assistant Framework**.
-Hệ thống được thiết kế theo kiến trúc module hóa cao cấp, chạy trên **duy nhất 01 mô hình LLM tại Local** hỗ trợ cơ chế **Học Tăng Cường (Reinforcement Learning - DeepSeek-R1)** và tích hợp sâu với **Gmail API v1**, **Google Calendar** và tài liệu chuẩn **PDF**.
+Office Agents dùng FastAPI cho backend và Next.js App Router cho giao diện. Chạy hệ thống theo [README](../README.md#cài-đặt-và-chạy).
 
----
+## 1. Các điểm vào chính
 
-## 1. Cấu Trúc Thư Mục Dự Án (Directory Structure)
-
-```text
-local-ai-assistant/
-├── backend/
-│   ├── app/
-│   │   ├── agents/                     # Multi-Agent Core
-│   │   │   ├── orchestrator.py         # Điều phối đa Agent & Compound Flows
-│   │   │   ├── summary_agent.py        # Tóm tắt tài liệu PDF (Map-Reduce)
-│   │   │   ├── solution_agent.py       # Đề xuất giải pháp (CoT 4 bước)
-│   │   │   ├── email_agent.py          # Đọc & phân loại email (Gmail)
-│   │   │   └── calendar_agent.py       # Trích xuất & lên lịch nhắc hẹn
-│   │   ├── api/                        # RESTful API Endpoints (FastAPI)
-│   │   │   ├── chat.py                 # Chat & Orchestrator API
-│   │   │   ├── documents.py            # PDF upload & summarization API
-│   │   │   ├── emails.py               # Gmail API v1 & filter API
-│   │   │   ├── calendar.py             # Lịch trình & tải file .ICS
-│   │   │   └── solutions.py            # Đề xuất giải pháp API
-│   │   ├── database/                   # Cơ sở dữ liệu SQLite / Postgres
-│   │   │   ├── database.py             # Engine & Session
-│   │   │   └── models.py               # Document, Calendar, Solution ORM models
-│   │   ├── integrations/               # Tích hợp dịch vụ ngoại vi
-│   │   │   ├── gmail.py                # Gmail API v1 Client (fetch/send)
-│   │   │   ├── google_calendar.py      # Google Calendar API Client
-│   │   │   └── calendar.py             # RFC-5545 .ICS Generator (VALARM)
-│   │   ├── llm/                        # Kết nối mô hình LLM Local
-│   │   │   ├── ollama.py               # Ollama client, parse <think> CoT & JSON
-│   │   │   └── prompts.py              # Centralized System Prompts cho từng Agent
-│   │   ├── rag/                        # Xử lý văn bản & PDF
-│   │   │   ├── pdf_loader.py           # PyMuPDF (fitz) parser
-│   │   │   └── chunker.py              # Context-aware text chunking
-│   │   ├── schemas/                    # Pydantic schemas validation
-│   │   ├── static/                     # Giao diện Web Dashboard tích hợp
-│   │   │   └── index.html              # HTML5 + Tailwind + JavaScript UI
-│   │   ├── config.py                   # Cấu hình Pydantic BaseSettings
-│   │   └── main.py                     # Entry point FastAPI Application
-│   ├── tests/                          # Bộ kiểm thử tự động (Pytest)
-│   │   ├── test_pdf_loader.py
-│   │   ├── test_calendar_service.py
-│   │   ├── test_gmail_send.py
-│   │   └── test_agents_and_api.py
-│   └── requirements.txt
-├── training/                           # Phân hệ Huấn luyện Học tăng cường (RL)
-│   ├── configs/
-│   │   └── grpo_config.yaml            # Cấu hình siêu tham số GRPO & LoRA
-│   ├── datasets/
-│   │   ├── calendar_rl_dataset.jsonl   # Dataset mẫu bài toán Lịch trình
-│   │   └── solution_rl_dataset.jsonl   # Dataset mẫu bài toán Giải pháp
-│   ├── scripts/
-│   │   ├── reward_functions.py         # Các hàm Reward chấm điểm chính sách
-│   │   ├── train_rl_grpo.py            # Script huấn luyện GRPO (TRL / Unsloth)
-│   │   └── export_to_ollama.py         # Xuất trọng số sang GGUF & tạo Modelfile
-├── data/
-│   ├── calendar/                       # Thư mục lưu trữ file .ics sinh ra
-│   └── documents/                      # Thư mục lưu file PDF upload
-└── docs/
-    ├── DEVELOPER_GUIDE.md
-    ├── USER_GUIDE.md
-    ├── OAUTH_SETUP.md
-    └── ORAL_DEFENSE_GUIDE.md
-```
-
----
+- [backend/app/main.py](../backend/app/main.py) đăng ký router và khởi động scheduler.
+- [backend/app/api](../backend/app/api) chứa API chat, tài liệu, email, lịch, công việc và phản hồi.
+- [backend/app/agents](../backend/app/agents) chứa tác tử và điều phối. Hybrid Email có [module phân loại riêng](../backend/app/agents/classification).
+- [frontend/app/(dashboard)](../frontend/app/%28dashboard%29) chứa các trang. [dashboard-shell.tsx](../frontend/components/layout/dashboard-shell.tsx) quản lý layout, phiên hội thoại và nhắc hẹn. [api.ts](../frontend/lib/api.ts) gọi backend.
+- [training/](../training) chứa dữ liệu và script huấn luyện.
 
 ## 2. Kiến Trúc Kỹ Thuật & Luồng Xử Lý (Core Architecture)
 
-### 2.1. Bản chất mô hình 01 Local LLM duy nhất
-- Thay vì chạy song song 4-5 mô hình LLM riêng lẻ gây tràn VRAM, hệ thống dùng **01 mô hình LLM suy luận học tăng cường (DeepSeek-R1-Distill-Qwen-8B)** chạy qua Ollama.
+### 2.1. Chọn nhà cung cấp mô hình
+- Khi `LLM_PROVIDER=ollama`, các tác tử gọi Ollama theo `OLLAMA_MODEL`. Các lựa chọn `auto`, `groq` và `gemini` dùng cấu hình trong `.env`.
 - LLM được đóng các vai trò khác nhau thông qua cơ chế **Dynamic Persona Injection** và **Multi-Step Tool Orchestration**:
   1. `SYSTEM_ORCHESTRATOR_PROMPT` -> Phân loại Intent và điều hướng luồng.
   2. `SYSTEM_SUMMARY_PROMPT` -> Đóng vai trò chuyên gia tóm tắt văn bản điều hành.
@@ -99,21 +40,13 @@ Hàm `parse_thinking_and_content()` trong `backend/app/llm/ollama.py` bóc tách
 
 ## 3. Tích Hợp Gmail API & Lịch Điện Tử
 
-### 3.1. Gmail API v1 & Quản Lý Folder Tự Động
-- Sử dụng Google OAuth 2.0 (`google-auth`, `google-api-python-client`) với token bảo mật lưu tại `data/tokens/`.
-- **Chức năng**:
-  - Quét email chưa đọc hoặc tất cả email theo nhãn chỉ định (vd: `INBOX`, `STARRED`).
-  - Lọc người gửi theo danh sách whitelist (`allowed_senders`).
-  - **Quản lý Folder & Tự động phân loại (Folder Rules Engine)**:
-    - Bảng `EmailFolderRuleRecord` lưu trữ các luật lọc theo từ khóa (`keywords_json`) và vai trò/người gửi (`senders_json`, hỗ trợ wildcard như `*@student.edu.vn`).
-    - Hàm `route_and_apply_folder()` phân loại email vào thư mục tương ứng và tự động tạo/gắn nhãn trên Gmail API qua `gmail_service.add_label_to_message()`.
-  - **Tự động tóm tắt tệp PDF đính kèm**:
-    - Khi phát hiện tệp PDF đính kèm trong email, hệ thống gọi trực tiếp `SummaryAgent.summarize_pdf(pdf_source=att.data)` để trích xuất tổng quan điều hành và các mốc hạn chót, lưu vào trường `pdf_summary` và `pdf_filename` của `EmailProcessedRecord`.
-  - **Xuất Báo Cáo Tổng Hợp PDF Trong Ngày (Daily Digest PDF)**:
-    - Service `DailyDigestPDFGenerator` tại `app/services/pdf_generator.py` gom nhóm email theo danh mục (Nộp bài, Học vụ, Thắc mắc, Khẩn cấp, Công việc) và xuất file PDF chuẩn A4 sang trọng có hỗ trợ font Unicode tiếng Việt (PyMuPDF).
-  - **Cơ chế bóc tách độ khẩn cấp (Anchored Urgency Parsing)**:
-    - Khắc phục triệt để lỗi gán nhãn sai "Khẩn cấp" bằng thuật toán Regex có neo (`(?:mức độ khẩn cấp|độ khẩn cấp)\s*[:\-–]\s*(Khẩn cấp|Cao|Trung bình|Thấp)`), loại trừ tiêu đề prompt.
-  - Soạn và gửi email trực tiếp qua Gmail API (`gmail_service.send_email()`).
+### 3.1. Gmail API, luồng Hybrid và Hộp thư
+
+`EmailPoller` lưu thư từ Gmail hoặc EML và thêm job vào SQLite. `ClassificationWorker` gọi Rule Engine trước, gọi AI khi cần và ghi kết quả vào email cùng log. Quét Gmail từ Hộp thư cũng đưa thư đã lưu vào hàng đợi này. Xem [tài liệu Hybrid](HYBRID_EMAIL_CLASSIFICATION_PROPOSAL.md) để tra quy tắc chọn thư mục, trạng thái, retry và endpoint.
+
+Khi vào Hộp thư, `inbox-view.tsx` tải danh sách đã lưu theo thư mục và trang đầu. Nhãn Gmail và số liệu phân loại tải sau khi hoàn thành lượt danh sách. Khi danh sách trống, UI có thể lấy bản xem trước Gmail. Sau đó UI kiểm tra trạng thái phân loại mỗi 5 giây. Nút **Làm mới** tải lại dữ liệu của thư mục hiện tại.
+
+Layout chỉ lấy lịch sử chat khi vào Hội thoại hoặc khi một thao tác cần đến phiên chat. Số công việc chờ lấy từ dữ liệu trang Công việc. Lịch sắp tới được lấy khi vào Lịch hẹn hoặc mở thông báo, cùng chu kỳ nhắc nền 30 giây. Các route trên thanh bên tắt prefetch.
 
 ### 3.2. Chuông nhắc hẹn trước (Advance Reminders)
 - **Đồng bộ Google Calendar API**:
@@ -180,22 +113,6 @@ python training/scripts/train_rl_grpo.py --base_model "deepseek-ai/DeepSeek-R1-D
 
 ---
 
-## 5. Chạy Kiểm Thử Tự Động (Automated Testing)
+## 5. Kiểm thử
 
-Toàn bộ hệ thống có bộ test suite bao phủ tích hợp:
-```bash
-# Chạy toàn bộ 11 tests với pytest
-$env:PYTHONPATH="backend"
-.\backend\.venv\Scripts\python.exe -m pytest backend/tests/ -v
-```
-Kết quả kiểm thử:
-- `test_health_check`: Kiểm tra API health check.
-- `test_system_status`: Kiểm tra trạng thái Ollama, Gmail và Calendar provider.
-- `test_reasoning_trace_parsing`: Kiểm tra tách thẻ `<think>` của DeepSeek-R1.
-- `test_extract_json_from_markdown`: Kiểm tra bóc tách JSON an toàn.
-- `test_calendar_service`: Kiểm tra tạo sự kiện và tạo khối `VALARM` trong file `.ics`.
-- `test_calendar_providers`: Kiểm tra tích hợp Google Calendar và Local Calendar.
-- `test_gmail_send`: Kiểm tra cấu hình và gửi email qua Gmail API.
-- `test_email_polling`: Kiểm tra chu kỳ quét ngầm Outbound polling (Gmail / EML).
-- `test_pdf_loader`: Kiểm tra đọc tài liệu PDF thực tế.
-- `test_summary_solution_agents`: Kiểm tra Agent tóm tắt và Agent đề xuất giải pháp.
+Dùng hướng dẫn [chạy pytest với SQLite tạm](../README.md#kiểm-thử). Bộ Hybrid tập trung vào Rule Engine, AI fallback, worker, API và các ca AC-01 đến AC-15. [Kịch bản Hybrid](HYBRID_EMAIL_CLASSIFICATION_TEST_SCENARIO.md) hướng dẫn thử trên giao diện, Preview API và bản sao thử nghiệm.

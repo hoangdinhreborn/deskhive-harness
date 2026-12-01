@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from app.agents.calendar_agent import calendar_agent
-from app.agents.email_agent import route_and_apply_folder, parse_email_analysis
+from app.agents.email_agent import parse_email_analysis
 from app.agents.summary_agent import summary_agent
 from app.config import settings
 from app.database.database import SessionLocal
@@ -113,10 +113,6 @@ class EmailPoller:
                 msg_events_count = 0
                 pdf_count = 0
 
-                # 2.0 Determine folder and route email
-                target_folder = route_and_apply_folder(msg, db)
-                msg.folder = target_folder
-
                 # 2.1 Parse urgency and category
                 analysis_parsed = parse_email_analysis(f"Tiêu đề: {msg.subject}\nNội dung: {msg.body}")
 
@@ -205,7 +201,7 @@ class EmailPoller:
                     sender_name=msg.sender_name or msg.sender_email,
                     sender_email=msg.sender_email,
                     received_time=msg.received_time,
-                    folder=target_folder,
+                    folder=(msg.folder or "INBOX") if source == "gmail" else "INBOX",
                     urgency=analysis_parsed.get("urgency", "Trung bình"),
                     category=analysis_parsed.get("category", "Khác"),
                     body=msg.body,
@@ -226,6 +222,13 @@ class EmailPoller:
                 )
                 db.add(proc_rec)
                 db.commit()
+
+                # Enqueue for Hybrid Classification
+                try:
+                    from app.services.classification_worker import classification_worker
+                    classification_worker.enqueue(msg.id, db)
+                except Exception as ce:
+                    logger.debug(f"Enqueue classification job failed: {ce}")
 
         except Exception as exc:
             logger.error(f"Lỗi chu kỳ quét email: {exc}")

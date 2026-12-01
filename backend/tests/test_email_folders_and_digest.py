@@ -398,6 +398,7 @@ def test_email_persistence_and_retrieval_retention():
 
             # Verify that summary and all critical fields are retained in the database!
             assert saved_item["id"] == "gmail-persist-999"
+            assert saved_item["body"] == mock_email.body
             assert "Sinh viên nộp bài" in saved_item["summary"]
             assert saved_item["urgency"] == "Thấp"
             assert saved_item["category"] == "Nộp bài"

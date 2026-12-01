@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { DashboardLoading } from "@/components/layout/dashboard-loading";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 
 interface CalendarViewProps {
-  upcomingData: UpcomingEventsResponse | null;
+  upcomingData: UpcomingEventsResponse | null | undefined;
   onRefreshUpcoming: () => void;
   onOpenCreateModal: () => void;
 }
@@ -30,7 +31,7 @@ export function CalendarView({
   onRefreshUpcoming,
   onOpenCreateModal,
 }: CalendarViewProps) {
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [promptText, setPromptText] = useState("");
   const [scheduling, setScheduling] = useState(false);
@@ -41,6 +42,7 @@ export function CalendarView({
       const data = await api.getCalendarEvents(1, 10);
       setEvents(data.items || []);
     } catch (e: any) {
+      setEvents((current) => current ?? []);
       toast.error(e.message || "Lỗi tải danh sách sự kiện");
     } finally {
       setLoading(false);
@@ -69,6 +71,10 @@ export function CalendarView({
       setScheduling(false);
     }
   };
+
+  if (events === null) {
+    return <DashboardLoading message="Đang tải lịch hẹn…" />;
+  }
 
   const imminentEvent = upcomingData?.items?.find((i) => i.is_imminent) || upcomingData?.items?.[0];
 
@@ -105,7 +111,7 @@ export function CalendarView({
             <h4 className="font-bold text-sm text-slate-900 dark:text-white">
               {imminentEvent
                 ? `🔔 Sự kiện sắp tới: ${imminentEvent.title}`
-                : "Chưa có sự kiện khẩn cấp nào sắp diễn ra"}
+                : upcomingData === undefined ? "Đang tải lịch nhắc…" : "Chưa có sự kiện khẩn cấp nào sắp diễn ra"}
             </h4>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
               {imminentEvent

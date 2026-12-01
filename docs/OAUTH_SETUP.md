@@ -53,7 +53,7 @@ Hệ thống hoạt động theo cơ chế **Outbound Polling (Quét chủ độ
    `data/tokens/google_credentials.json`
 
 ### Bước 5: Xác Thực Lần Đầu & Kiểm Tra Gửi/Nhận Mail
-Chạy script kiểm tra để hoàn tất đăng nhập qua trình duyệt (cấp quyền `gmail.readonly` và `gmail.send`):
+Kích hoạt môi trường ảo Python và chạy các lệnh từ thư mục gốc. Đăng nhập qua trình duyệt để cấp các quyền `gmail.readonly`, `gmail.send`, `gmail.modify` và `gmail.labels`.
 ```powershell
 # 1. Chỉ đăng nhập OAuth (mở trình duyệt cấp quyền, lưu token):
 python backend/scripts/smoke_test_gmail_send.py --auth-only
@@ -64,31 +64,24 @@ python backend/scripts/smoke_test_gmail_send.py
 # 3. Gửi đến địa chỉ chỉ định:
 python backend/scripts/smoke_test_gmail_send.py --to nguoinhan@example.com --subject "[Test] Thử nghiệm gửi mail"
 ```
-Trình duyệt sẽ tự động mở lên -> Đăng nhập tài khoản Google của bạn -> Nhấn "Tiếp tục" (Advanced -> Go to Local AI Assistant) -> Đồng ý cấp quyền đọc và gửi email.
-Token sẽ tự động được lưu và mã hóa an toàn trong `data/tokens/google_gmail_token.json`.
+Trình duyệt mở màn hình đăng nhập Google để bạn xác nhận quyền. Token Gmail được lưu dưới dạng JSON trong `data/tokens/google_gmail_token.json`. Kiểm tra `authenticated` và `has_modify_scope` tại `GET /api/emails/gmail/status`. Nếu cần cấp lại quyền, thêm `--force` vào lệnh `--auth-only`.
 
 > **Lưu ý quan trọng về loại OAuth Client**:
-> - Bắt buộc chọn loại **Desktop app** khi tạo Client ID trên Google Cloud Console để cho phép đăng nhập tự động trên máy tính cục bộ qua port ngẫu nhiên.
+> - Chọn loại **Desktop app** để xác thực trên máy cục bộ qua cổng ngẫu nhiên.
 > - Nếu sử dụng loại **Web application**, Google yêu cầu redirect URI cố định. Bạn cần thêm redirect URI `http://localhost:8765/` trên Console và cấu hình `GOOGLE_OAUTH_PORT=8765` trong `.env`.
 > - Ở chế độ Google Testing Mode, Refresh Token có thể hết hạn sau 7 ngày. Khi hết hạn, chỉ cần chạy lại lệnh `--auth-only`.
 
 ---
 
-## 2. Bảo Mật Dữ Liệu & Mã Hóa Token Cục Bộ
+## 2. Lưu trữ token và quyền gắn nhãn
 
-Để ngăn chặn việc lộ thông tin `access_token` và `refresh_token` dưới dạng văn bản thô (plaintext), hệ thống tích hợp module bảo mật **`SecureTokenStore`**:
+Gmail và Google Calendar ghi token bằng `Credentials.to_json()`. Giới hạn quyền đọc thư mục `data/tokens/` và giữ tệp token cùng `.env` ngoài kho mã nguồn. `.gitignore` đã khai báo thư mục token.
 
-1. **Mã hóa đối xứng Fernet (AES-128-CBC + HMAC-SHA256)**:
-   Mọi token khi lưu vào đĩa cứng đều được mã hóa bằng thuật toán Fernet.
-2. **Khóa Master Key cục bộ**:
-   - Nếu bạn cung cấp `TOKEN_ENCRYPTION_KEY` trong file `.env`, hệ thống sẽ sử dụng khóa này kết hợp muối bảo mật (salt) và KDF.
-   - Nếu không, hệ thống tự động sinh khóa master key ngẫu nhiên tại `data/tokens/.master_key` với quyền truy cập chỉ dành riêng cho tài khoản máy hiện tại.
-3. **Quy tắc Git Ignore**:
-   Thư mục `data/tokens/` và file `.master_key` đã được cấu hình trong `.gitignore`, đảm bảo không bao giờ bị commit nhầm lên kho mã nguồn công khai.
+Hybrid Email dùng `gmail.modify` để tạo và gắn nhãn khi cấu hình thư mục bật đồng bộ. Worker giữ nhãn `INBOX` của Gmail. Xem [luồng đồng bộ Hybrid](HYBRID_EMAIL_CLASSIFICATION_PROPOSAL.md#3-duyệt-đề-xuất-phản-hồi-và-nhãn-gmail).
 
 ---
 
-## 3. Các Lệnh Kiểm Thử Tự Động Toàn Diện
+## 3. Kiểm tra tích hợp
 
 ```powershell
 # 1. Kiểm tra gửi & xác thực Gmail API (OAuth v1)
@@ -101,7 +94,6 @@ python backend/scripts/smoke_test_google_calendar.py
 # 3. Kiểm tra Outbound Email Poller (Gmail, EML, PDF)
 python backend/scripts/smoke_test_email.py
 
-# 4. Chạy toàn bộ bộ kiểm thử tự động
-$env:PYTHONPATH="backend"
-pytest backend/tests/ -v
 ```
+
+Các lệnh smoke test dùng tài khoản Google đã cấu hình và có thể gửi thư hoặc tạo sự kiện. Để chạy pytest, dùng [SQLite tạm theo README](../README.md#kiểm-thử).

@@ -1,7 +1,7 @@
 from datetime import datetime
 import json
 import uuid
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text
 from app.database.database import Base
 
 
@@ -83,6 +83,15 @@ class EmailProcessedRecord(Base):
     status = Column(String(50), default="processed")  # "processed", "skipped", "error"
     error_message = Column(Text, nullable=True)
     processed_at = Column(DateTime, default=datetime.utcnow)
+    # === Hybrid Classification Status ===
+    classification_status = Column(String(20), default="PENDING")
+    # PENDING | PROCESSING | CLASSIFIED | SUGGESTED | UNCLASSIFIED | FAILED | MANUAL
+    classification_method = Column(String(20), nullable=True)
+    # RULE_BASED | AI_BASED | MANUAL
+    is_manually_classified = Column(Boolean, default=False)
+    confidence_score = Column(Float, nullable=True)
+    suggested_folder = Column(String(100), nullable=True)
+    classified_at = Column(DateTime, nullable=True)
 
 
 class EmailFolderRuleRecord(Base):
@@ -90,12 +99,19 @@ class EmailFolderRuleRecord(Base):
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     folder_name = Column(String(100), nullable=False, unique=True)
-    description = Column(String(255), default="")
+    description = Column(Text, default="")
     keywords_json = Column(Text, default="[]")  # e.g. ["bài tập", "nộp bài", "assignment"]
     senders_json = Column(Text, default="[]")   # e.g. ["*@student.edu.vn", "daotao@..."]
     color = Column(String(20), default="#3B82F6")
     auto_apply_gmail_label = Column(Boolean, default=True)
+    # === Hybrid Classification Fields ===
+    priority = Column(Integer, default=0)          # Bigger = higher priority
+    rule_operator = Column(String(5), default="OR")  # "AND" | "OR"
+    rule_enabled = Column(Boolean, default=True)   # Enable rule-based agent for this folder
+    ai_enabled = Column(Boolean, default=True)     # Enable AI agent for this folder
+    auto_classify = Column(Boolean, default=True)  # Auto-move (vs suggest only)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     def get_keywords(self) -> list:
         try:
@@ -164,4 +180,65 @@ class ChatMessageRecord(Base):
     metadata_json = Column(Text, default="{}")
     created_at = Column(DateTime, default=datetime.utcnow)
 
+
+# ============================================================
+# Hybrid Email Classification Agent – New Tables
+# ============================================================
+
+class ClassificationLogRecord(Base):
+    """Lịch sử phân loại email (Classification History)."""
+    __tablename__ = "classification_logs"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    email_id = Column(String(128), nullable=False, index=True)
+    email_subject = Column(String(500), nullable=True)         # Tiêu đề email
+    sender = Column(String(255), nullable=True)                # Tên / Tên hiển thị người gửi
+    sender_email = Column(String(255), nullable=True)          # Địa chỉ email người gửi
+    previous_folder = Column(String(100), nullable=True)
+    target_folder = Column(String(100), nullable=True)
+    classification_method = Column(String(20), nullable=True)  # RULE_BASED | AI_BASED | MANUAL
+    matched_rule_ids_json = Column(Text, default="[]")        # JSON list of matched rule IDs
+    confidence_score = Column(Float, nullable=True)
+    reason = Column(Text, nullable=True)
+    detected_intent = Column(String(255), nullable=True)
+    model_version = Column(String(100), nullable=True)
+    status = Column(String(20), nullable=False)                # CLASSIFIED | SUGGESTED | UNCLASSIFIED | FAILED
+    processing_time_ms = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    def get_matched_rule_ids(self) -> list:
+        try:
+            return json.loads(self.matched_rule_ids_json)
+        except Exception:
+            return []
+
+    def set_matched_rule_ids(self, items: list):
+        self.matched_rule_ids_json = json.dumps(items, ensure_ascii=False)
+
+
+class ClassificationJobRecord(Base):
+    """DB-backed job queue thay thế Message Queue bên ngoài (phù hợp MVP SQLite)."""
+    __tablename__ = "classification_jobs"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    email_id = Column(String(128), nullable=False, unique=True, index=True)
+    status = Column(String(20), default="PENDING")  # PENDING | PROCESSING | DONE | FAILED
+    retry_count = Column(Integer, default=0)
+    last_error = Column(Text, nullable=True)
+    next_retry_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    completed_at = Column(DateTime, nullable=True)
+
+
+class ClassificationFeedbackRecord(Base):
+    """Phản hồi người dùng khi phân loại sai."""
+    __tablename__ = "classification_feedback"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    email_id = Column(String(128), nullable=False, index=True)
+    classification_log_id = Column(String(36), nullable=True)
+    predicted_folder = Column(String(100), nullable=True)
+    corrected_folder = Column(String(100), nullable=True)
+    feedback_type = Column(String(20), default="WRONG_FOLDER")  # WRONG_FOLDER | CORRECT
+    created_at = Column(DateTime, default=datetime.utcnow)
 

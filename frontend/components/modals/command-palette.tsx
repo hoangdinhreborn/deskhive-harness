@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import type { DashboardRoute } from "@/lib/dashboard-routes";
 import {
   Search,
   MessageSquareQuote,
@@ -16,7 +17,7 @@ import {
 interface CommandPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelectAction: (action: string) => void;
+  onSelectAction: (route: DashboardRoute) => void;
 }
 
 export function CommandPalette({ open, onOpenChange, onSelectAction }: CommandPaletteProps) {
@@ -24,48 +25,48 @@ export function CommandPalette({ open, onOpenChange, onSelectAction }: CommandPa
 
   const commands = [
     {
-      id: "chat",
+      route: "/chat",
       label: "Mở Hội Thoại (Chat Workspace)",
       shortcut: "Ctrl 1",
       icon: MessageSquareQuote,
       color: "text-indigo-500",
     },
     {
-      id: "docs",
+      route: "/docs",
       label: "Quản Lý Tài Liệu & Tóm Tắt PDF",
       shortcut: "Ctrl 2",
       icon: FileText,
       color: "text-sky-500",
     },
     {
-      id: "inbox",
+      route: "/inbox",
       label: "Đọc Hộp Thư & Soạn Gmail API",
       shortcut: "Ctrl 3",
       icon: Mail,
       color: "text-rose-500",
     },
     {
-      id: "calendar",
+      route: "/calendar",
       label: "Xem Lịch Trình & Quản Lý Nhắc Hẹn",
       shortcut: "Ctrl 4",
       icon: CalendarDays,
       color: "text-emerald-500",
     },
     {
-      id: "tasks",
+      route: "/tasks",
       label: "Danh Sách Việc Cần Làm (Tasks)",
       shortcut: "Ctrl 5",
       icon: CheckSquare,
       color: "text-amber-500",
     },
     {
-      id: "training",
+      route: "/training",
       label: "Huấn Luyện Học Tăng Cường (RL DPO)",
       shortcut: "Ctrl 6",
       icon: BrainCircuit,
       color: "text-purple-500",
     },
-  ];
+  ] as const;
 
   const filtered = commands.filter((cmd) =>
     cmd.label.toLowerCase().includes(query.toLowerCase())
@@ -97,9 +98,9 @@ export function CommandPalette({ open, onOpenChange, onSelectAction }: CommandPa
               const Icon = cmd.icon;
               return (
                 <button
-                  key={cmd.id}
+                  key={cmd.route}
                   onClick={() => {
-                    onSelectAction(cmd.id);
+                    onSelectAction(cmd.route);
                     onOpenChange(false);
                     setQuery("");
                   }}

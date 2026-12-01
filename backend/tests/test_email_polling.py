@@ -60,7 +60,6 @@ def test_eml_parser_multipart_with_pdf_attachment():
 def test_gmail_service_fetch_and_attachment():
     service = GmailService()
     mock_api = MagicMock()
-    service._service = mock_api
 
     # 1. Mock messages list
     mock_users = mock_api.users.return_value
@@ -101,7 +100,8 @@ def test_gmail_service_fetch_and_attachment():
         "data": b64_pdf,
     }
 
-    emails = service.fetch_unread_emails(label="INBOX")
+    with patch.object(service, "get_service", return_value=mock_api):
+        emails = service.fetch_unread_emails(label="INBOX")
     assert len(emails) == 1
     msg = emails[0]
     assert msg.id == "gmail-gmail_msg_101"

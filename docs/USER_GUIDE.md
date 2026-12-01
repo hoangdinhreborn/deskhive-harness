@@ -1,50 +1,16 @@
 # HƯỚNG DẪN SỬ DỤNG CHO NGƯỜI DÙNG (USER GUIDE)
 
-**Local Multi-Agent AI Assistant** là giải pháp trợ lý công việc thông minh hoạt động 100% tại máy tính nội bộ (Local / On-Premise), bảo mật tuyệt đối dữ liệu doanh nghiệp và không phụ thuộc vào internet.
+Office Agents là ứng dụng trợ lý văn phòng. Giao diện web hiển thị tên **Deskhive**. Có thể dùng Ollama trên máy hoặc cấu hình nhà cung cấp mô hình trong `.env`.
 
----
+## 1. Cài đặt và khởi chạy
 
-## 1. Yêu Cầu Hệ Thống & Cài Đặt Ban Đầu
+Khởi chạy backend ở cổng 8000 và frontend ở cổng 3000 theo [README](../README.md#cài-đặt-và-chạy). Mở [giao diện web](http://localhost:3000/) để vào Hội thoại. Nếu dùng Gmail hoặc Google Calendar, thiết lập tài khoản theo [hướng dẫn OAuth](OAUTH_SETUP.md).
 
-### 1.1. Yêu cầu hệ thống
-- **Hệ điều hành**: Windows 10/11, macOS, hoặc Linux.
-- **Phần cứng**:
-  - Tối thiểu 16GB RAM.
-  - Card đồ họa GPU (NVIDIA RTX 3060 trở lên với 6GB+ VRAM) hoặc chạy CPU thông thường.
-- **Phần mềm phụ trợ**:
-  - [Ollama](https://ollama.com/) (để chạy mô hình AI Local).
-  - Python 3.10 trở lên.
-  - Tài khoản Google (kết nối Gmail API & Google Calendar qua OAuth 2.0).
+## 2. Sử dụng giao diện
 
-### 1.2. Khởi động mô hình AI Local (Ollama)
-Mở cửa sổ dòng lệnh (Terminal hoặc PowerShell) và tải mô hình học tăng cường DeepSeek-R1:
-```bash
-ollama run deepseek-r1:8b
-```
-*(Nếu máy có cấu hình nhẹ hơn có thể dùng `ollama run deepseek-r1:1.5b`; nếu máy có GPU mạnh hơn có thể dùng `ollama run deepseek-r1:14b`)*.
+Thanh bên có các trang **Hội thoại**, **Tài liệu**, **Hộp thư**, **Lịch hẹn**, **Công việc** và **Huấn luyện**. Mỗi trang lấy dữ liệu khi được mở. Dùng nút thông báo trên thanh trên cùng để xem lịch nhắc.
 
-### 1.3. Khởi chạy Ứng dụng Trợ lý AI
-1. Mở PowerShell tại thư mục dự án `local-ai-assistant`:
-   ```bash
-   $env:PYTHONPATH="backend"
-   .\backend\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-   ```
-2. Mở trình duyệt web và truy cập vào địa chỉ:
-   👉 **http://127.0.0.1:8000/** hoặc **http://127.0.0.1:8000/app**
-
----
-
-## 2. Hướng Dẫn Chi Tiết Các Tính Năng Trên Giao Diện Web
-
-Giao diện Web Dashboard gồm thanh trạng thái và 5 tab chức năng chính:
-
-```
-[ Điều phối AI (Chat) ] [ Tóm tắt PDF ] [ Đọc & Gửi Email Gmail ] [ Đề xuất Giải pháp ] [ Lịch & Nhắc hẹn ]
-```
-
----
-
-### Tab 1: 💬 Điều phối AI (Chat & Compound Flows)
+### Hội thoại và điều phối AI
 Đây là cổng tương tác thông minh nhất của hệ thống:
 - **Tự động nhận diện ý định**: Bạn chỉ cần gõ yêu cầu bằng ngôn ngữ tự nhiên tiếng Việt, Trợ lý sẽ tự động phân loại và kích hoạt các Agent phù hợp.
 - **Đính kèm tài liệu PDF**: Bấm nút **"Đính kèm PDF"** bên cạnh ô nhập chat để gửi file kèm câu hỏi (ví dụ: *"Tóm tắt các điều khoản phạt trong hợp đồng này và lên lịch họp nghiệm thu"*).
@@ -55,59 +21,25 @@ Giao diện Web Dashboard gồm thanh trạng thái và 5 tab chức năng chín
 
 ---
 
-### Tab 2: 📄 Tóm Tắt Tài Liệu Chuẩn PDF
-Dành riêng cho các văn bản hành chính, báo cáo tài chính, hợp đồng kinh tế và tài liệu kỹ thuật dài.
-1. Kéo thả file PDF vào ô tải file (hoặc nhấp chuột để chọn file `.pdf`).
-2. Bấm nút **"Bắt đầu Tóm tắt"**.
-3. Hệ thống sẽ phân tích bằng `PyMuPDF` và hiển thị kết quả chuẩn cấu trúc 4 phần:
-   - **📌 Tổng quan điều hành (Executive Summary)**: Nắm bắt cốt lõi tài liệu trong 2-3 câu.
-   - **🔑 Các luận điểm chính (Key Insights)**: Danh sách các điểm trọng tâm.
-   - **🎯 Quyết định & Cam kết**: Nghĩa vụ và quyền lợi của các bên.
-   - **⏰ Mốc thời gian & Hạn chót**: Danh sách ngày giờ deadline kèm nút bấm **"Đưa vào Calendar"** để tạo lịch ngay lập tức.
- 
----
- 
-### Tab 3: 📧 Đọc & Gửi Email Gmail & Tự Động Phân Loại Thư Mục
-Hệ thống cho phép quét nhãn Gmail, tự động đưa email vào thư mục tương ứng, tóm tắt tài liệu PDF đính kèm và xuất báo cáo tổng hợp PDF trong ngày:
-1. **Quản Lý Folder & Luật Phân Loại Tự Động (Rules)**:
-   - Bấm nút **"Luật Folder"** trên thanh công cụ để mở giao diện quản lý.
-   - Bạn có thể tạo các thư mục/nhãn nghiệp vụ (ví dụ: `Nộp bài tập`, `Học vụ`, `Khẩn cấp`, `Thắc mắc`).
-   - Thiết lập điều kiện lọc tự động:
-     - **Theo vai trò / người gửi**: Hỗ trợ địa chỉ cụ thể (`daotao@truong.edu.vn`) hoặc mẫu wildcard tên miền (`*@student.edu.vn`).
-     - **Theo từ khóa**: Phân cách bằng dấu phẩy (ví dụ: `bài tập, nộp bài, assignment, đồ án, lab, báo cáo`).
-     - **Đồng bộ nhãn Gmail**: Tự động tạo nhãn trên Gmail API và gắn nhãn cho thư tương ứng.
-2. **Tự Động Bóc Tách & Tóm Tắt Tệp PDF Đính Kèm**:
-   - Khi nhận email có đính kèm file PDF (bài tập sinh viên, công văn, hợp đồng), AI tự động nạp nhị phân và tóm tắt điều hành 4 phần.
-   - Thẻ tóm tắt PDF hiển thị trực quan ngay trên chi tiết thư kèm tên file và các mốc hạn chót.
-3. **Báo Cáo Tổng Hợp Email Trong Ngày & Xuất File PDF (Daily Digest)**:
-   - Bấm nút **"Báo Cáo Ngày (PDF)"** để mở trình tổng hợp.
-   - AI tự động gom nhóm hàng chục email trong ngày theo danh mục (ví dụ: *10 email nộp bài, 8 email thông báo học vụ, 5 email thắc mắc, 7 email khẩn cấp*).
-   - Tự động xuất ra tệp tài liệu PDF chuẩn A4 sang trọng, có bảng thống kê, chi tiết từng nhóm thư và danh sách công việc cần xử lý tiếp theo (Action Items).
-4. **Phân Định Mức Độ Khẩn Cấp Chuẩn Xác (Urgency)**:
-   - **Khẩn cấp (Đỏ)**: Sự cố sập hệ thống, hoãn lịch thi/họp đột xuất trong vài giờ, email hỏa tốc từ lãnh đạo.
-   - **Cao (Vàng cam)**: Yêu cầu giải quyết trong ngày, hạn chót sát nút (< 24 giờ).
-   - **Trung bình (Xanh dương)**: Công việc thường nhật, trao đổi tiến độ.
-   - **Thấp (Xám)**: Email nộp bài tập định kỳ, thông báo chung, thư cảm ơn.
-5. **Soạn & Gửi Email Mới**: Hỗ trợ gửi email trực tiếp qua Gmail API v1 với xác thực an toàn OAuth 2.0.
+### Tài liệu PDF
 
----
+Để phân tích PDF, mở **Hội thoại**, đính kèm tệp và nêu yêu cầu, ví dụ *“Tóm tắt các điều khoản thanh toán và liệt kê hạn chót trong tài liệu này”*. Trang **Tài liệu** có phần xem mẫu và các thao tác gửi yêu cầu sang Hội thoại.
 
-### Tab 4: 💡 Đề Xuất Giải Pháp (Reasoning CoT)
-Khi gặp một sự cố kỹ thuật hoặc bài toán vận hành phức tạp:
-1. Nhập mô tả vấn đề vào ô **"Mô tả vấn đề / Sự cố"** (ví dụ: *"Hệ thống máy chủ thanh toán bị timeout vào giờ cao điểm, 35% giao dịch chờ xử lý"*).
-2. Nhập bối cảnh hoặc ràng buộc ngân sách/công nghệ nếu có.
-3. Bấm **"Đề Xuất Giải Pháp"**.
-4. AI DeepSeek-R1 sẽ suy luận và trả về:
-   - **🔍 Phân tích nguyên nhân gốc rễ (Root Cause - 5 Whys)**.
-   - **⚡ Cấp 1 - Ngắn hạn (Workaround)**: Biện pháp xử lý ngay trong 24h-48h.
-   - **🔧 Cấp 2 - Trung hạn (Systemic Fix)**: Khắc phục triệt để trong 1-4 tuần.
-   - **🛡️ Cấp 3 - Dài hạn (Prevention)**: Chiến lược phòng ngừa tái diễn.
-   - **⚠️ Đánh giá tính khả thi & rủi ro**.
+### Hộp thư và phân loại Hybrid
 
----
+1. **Nhận thư.** Backend quét thư Gmail chưa đọc và tệp `.eml` mỗi 5 phút theo cấu hình mặc định. Dùng **Quét Ngầm Outbound** để chạy ngay một lượt, hoặc **Quét Email** để quét Gmail theo bộ lọc trên màn hình. Dùng **Làm mới** để tải lại danh sách của thư mục đang xem. Hộp thư đang mở cũng tự cập nhật theo trạng thái phân loại.
+2. **Đặt luật.** Mở **Quản Lý Folder & Rules** rồi nhập thư mục, từ khóa, địa chỉ hay mẫu tên miền như `*@student.edu.vn`, ưu tiên và toán tử AND/OR. Bật AI và thêm mô tả để AI có thể dùng thư mục khi phân loại theo ngữ nghĩa. Dùng **Thử Nghiệm (Preview)** để thử trên thư mẫu.
+3. **Duyệt đề xuất.** Khi thư có đề xuất, chọn **Xác Nhận** hoặc **Từ Chối / Chọn Folder Khác**. Dùng **Lịch Sử Phân Loại** để kiểm tra cách hệ thống chọn thư mục. **Báo Sai** lưu thư mục đúng làm phản hồi.
+4. **Phân loại lại.** **⚡ Phân Loại Lại** áp dụng cho thư đang mở. **Phân Loại Lại Toàn Bộ** chạy trên các thư đã lưu, kể cả thư đã gán thủ công.
+5. **Xem nội dung và thao tác với thư.** Thư đã xử lý có thể hiển thị tóm tắt PDF đính kèm và mức độ khẩn cấp. Dùng **Báo Cáo Ngày (PDF)** để xem và xuất tổng hợp trong ngày, hoặc **Soạn Thư Mới** để gửi qua Gmail nếu đã cấp quyền.
 
-### Tab 5: 📅 Quản Lý Lịch Làm Việc & Nhắc Hẹn
-Đảm bảo bạn không bao giờ bỏ lỡ các cuộc họp hoặc hạn chót:
+Khi thư đã được chuyển tự động, mở thư mục đích hoặc **Tất cả thư mục** để tìm. Nếu bật đồng bộ, Gmail nhận thêm nhãn tương ứng. Nhãn Inbox trên Gmail vẫn được giữ trong luồng Hybrid. Xem [kịch bản kiểm thử](HYBRID_EMAIL_CLASSIFICATION_TEST_SCENARIO.md) để thử với bộ luật mẫu.
+
+### Đề xuất giải pháp trong Hội thoại
+
+Mở **Hội thoại**, mô tả sự cố và các ràng buộc. Ví dụ *“Máy chủ thanh toán bị timeout giờ cao điểm. Hãy phân tích nguyên nhân và đề xuất phương án ngắn hạn, trung hạn và dài hạn”*.
+
+### Lịch làm việc và nhắc hẹn
 1. **Lên lịch tự do bằng ngôn ngữ tự nhiên**:
    Nhập vào ô lệnh câu nói tự nhiên, ví dụ:
    > *"Họp bàn giao tiến độ dự án với khách hàng lúc 9h30 sáng thứ 5 tuần tới tại phòng họp A, nhắc trước 30 phút"*
@@ -124,7 +56,8 @@ Khi gặp một sự cố kỹ thuật hoặc bài toán vận hành phức tạ
 Bạn có thể chỉnh sửa file `.env` tại thư mục gốc để cấu hình hệ thống phù hợp với nhu cầu:
 - `OLLAMA_MODEL`: Đổi tên mô hình (mặc định: `deepseek-r1:8b`).
 - `CALENDAR_PROVIDER`: `google` (Google Calendar API) hoặc `local` (chỉ tạo file .ics).
-- `GMAIL_LABEL`: Nhãn Gmail mặc định cần đọc (mặc định: `INBOX`).
+- `GMAIL_LABEL` chọn nhãn Gmail cần quét, mặc định là `INBOX`.
+- `EMAIL_POLL_INTERVAL_MINUTES` đặt chu kỳ quét Gmail và EML, mặc định là 5 phút.
 - `ALLOWED_SENDERS`: Danh sách email người gửi cho phép mặc định (để trống = cho phép tất cả).
 - `CALENDAR_DEFAULT_REMINDER_MINUTES`: Số phút nhắc trước mặc định (mặc định: `30` phút).
 

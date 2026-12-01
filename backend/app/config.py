@@ -23,10 +23,28 @@ class Settings(BaseSettings):
     app_name: str = "Local Multi-Agent AI Assistant"
     app_env: str = "development"
 
-    # LLM Settings (01 Local RL / Reasoning Model)
+    # LLM Settings (Local Ollama / Groq Cloud / Gemini API / OpenRouter)
+    llm_provider: str = "auto"  # "auto", "ollama", "groq", "gemini"
+    
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "deepseek-r1:8b"
     ollama_timeout: float = 180.0
+
+    # Groq Cloud API (Free Tier: 1000 req/day/model)
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_fallback_models: str = "openai/gpt-oss-20b,qwen/qwen3.8-27b,llama-3.3-70b-versatile,llama-3.1-8b-instant"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+
+    # Google Gemini API
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+
+    # OpenRouter API (Dự phòng cấp 2)
+    openrouter_api_key: str = ""
+    openrouter_model: str = "google/gemini-2.0-flash-exp:free"
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
 
     # Email & Sender Filtering (Gmail API & EML)
     allowed_senders: Union[str, List[str]] = []
