@@ -1,0 +1,75 @@
+\subsection{Đăng nhập đúng tài khoản Google}
+DeskHive gom thư, PDF, hội thoại và nháp lịch theo dự án. Chẳng hạn, trong dự án ``Nghiệm thu kho A'', bạn có thể đọc biên bản, hỏi về hạn phản hồi, soạn thư và rà soát lịch họp. \textbf{Câu trả lời, phương án và bản nháp không phải xác nhận đã gửi thư hay đã tạo sự kiện.}
+
+\begin{enumerate}
+\item Mở địa chỉ DeskHive do người cài đặt cung cấp. Nếu dùng bản cài mặc định trên cùng máy, mở \url{http://localhost:3000}. Nếu lỡ vào giao diện cũ ở cổng 8000, quay lại địa chỉ DeskHive.
+\item Bấm \textbf{Tiếp tục với Google}. Chọn đúng tài khoản Gmail sẽ dùng và xem các quyền Gmail, Calendar trước khi cấp. Sau khi trở về DeskHive, kiểm tra lại địa chỉ tài khoản. Nếu ứng dụng báo mất kết nối, bấm \textbf{Kết nối lại với Google}.
+\end{enumerate}
+
+Dữ liệu dự án được lưu trên máy chạy DeskHive. Đồng bộ thư và lịch cần Internet; nếu dùng mô hình AI từ xa, nội dung cần thiết để xử lý yêu cầu có thể được gửi đến nhà cung cấp mô hình. Hỏi người phụ trách dữ liệu trước khi dùng dịch vụ từ xa cho thư hoặc PDF nội bộ. \textbf{Đăng xuất khỏi DeskHive không thu hồi quyền Google}; đồng bộ nền vẫn có thể tiếp tục nếu dịch vụ còn chạy.
+
+\subsection{Tạo và mở dự án}
+\begin{enumerate}
+\item Trong \textbf{Dự án}, bấm \textbf{Tạo dự án}, đặt tên dễ nhận ra và chọn biểu tượng. Chọn một nhãn Gmail chưa gắn với dự án khác hoặc tạo nhãn mới. Tên dự án giúp tìm kiếm; \emph{nhãn Gmail} mới quyết định thư nào được đồng bộ.
+\item Nếu cần, thêm địa chỉ thành viên và kiểm tra phân loại nội bộ/khách. Danh sách này có thể dùng để điền người nhận thư; thêm một địa chỉ không cấp quyền đăng nhập và không gửi lời mời.
+\item Lưu rồi mở dự án. Dùng \textbf{Tài nguyên} để xem thư và PDF, \textbf{Bản nháp} để rà lại nội dung đang chờ, và \textbf{Cấu hình dự án} để chỉnh đồng bộ, quy tắc Inbox hoặc mức nhắc. Trên màn hình hẹp, có thể chuyển qua lại giữa Chat và Tài nguyên.
+\end{enumerate}
+
+\textbf{Không xóa dự án để làm mới hay khắc phục lỗi.} Xóa dự án làm mất vĩnh viễn dữ liệu dự án trên máy, gồm hội thoại, PDF đã lưu và bản nháp; DeskHive không có nút khôi phục. Xóa dự án không thu hồi thư đã gửi và không xóa sự kiện đã tạo trên Google Calendar.
+
+\subsection{Đồng bộ thư và rà soát Inbox}
+\textbf{Thư đã có nhãn:} Mở dự án, chọn \textbf{Tài nguyên} rồi bấm \textbf{Đồng bộ}. Đợi lượt xử lý hoàn tất và xem nhóm \textbf{Mail}. Lượt đồng bộ đọc thư có nhãn của dự án, không nhập toàn bộ hộp thư. Có thể lọc theo quan hệ người gửi hoặc mức ưu tiên; với thư khẩn, đọc thư gốc và kiểm tra hạn thay vì chỉ dựa vào mức ưu tiên AI gợi ý. Nút \textbf{Báo cáo tổng quan trong ngày (PDF)} cho phép xem nhanh thư của dự án trong ngày.
+
+\textbf{Thư mới đến:} Nếu muốn phân luồng tự động, làm như sau:
+\begin{enumerate}
+\item Trong \textbf{Cấu hình dự án}, chọn \textbf{Thêm quy tắc Inbox}. Ví dụ: điền tên miền \texttt{example.org}, không kèm \texttt{@}, và cụm từ tiêu đề ``nghiệm thu kho A''. Thư phải khớp cả hai điều kiện. Nếu chỉ muốn nhận thư từ một người, điền địa chỉ email đầy đủ thay cho tên miền.
+\item Mở chuông \textbf{Thông báo Inbox} trên thanh bên. Bật \textbf{Theo dõi và phân loại Inbox} nếu muốn DeskHive tự xử lý thư mới. Có thể bật thêm \textbf{Phân loại bằng AI cục bộ} cho thư chưa có đích theo quy tắc. Khi DeskHive xác định được đúng một đích phù hợp và tự xử lý, thư được gắn nhãn rồi lưu trữ: thư rời Inbox của Gmail nhưng không bị xóa hay tự đánh dấu đã đọc.
+\item Khi chuông báo thư cần rà soát, mở bản xem trước, chọn đúng nhãn rồi mới bấm \textbf{Gắn nhãn và lưu trữ}. Có thể mở thư gốc trong Gmail nếu cần đọc đầy đủ. Nếu chưa chắc nhãn nào đúng, để nguyên thư. Nếu trình duyệt chặn thông báo máy tính, vẫn có thể mở chuông để xem.
+\end{enumerate}
+
+Hình~\ref{fig:deskguide-inbox} minh họa hộp thoại sau khi chọn nhãn, trước khi xác nhận.
+\DeskGuideImage{inbox-review}{Rà soát thư và chọn nhãn trước khi lưu trữ (dữ liệu minh họa).}{fig:deskguide-inbox}
+
+\subsection{Thêm PDF, đặt câu hỏi và mở trích dẫn}
+\begin{enumerate}
+\item Trong \textbf{Tài nguyên}, bấm \textbf{Tải lên}, chọn PDF và đợi xử lý. Giới hạn mặc định là 50 MiB mỗi PDF. Với bản quét không tìm kiếm được chữ, ưu tiên xin bản có lớp văn bản. Nếu tài liệu đã xuất hiện nhưng không có nháp lịch, kiểm tra nội dung trước khi tải lại.
+\item Mở \textbf{Tóm tắt} trên thẻ tài liệu để xem nhanh điểm chính. Đối chiếu tên người, số tiền, cam kết và hạn chót với PDF gốc. Chẳng hạn, ``trong 5 ngày làm việc kể từ khi nhận'' chưa phải ngày cụ thể nếu chưa biết ngày nhận.
+\item Chọn mô hình ở cạnh ô chat. Gõ \texttt{@} rồi chọn đúng thư hoặc PDF trong danh sách gợi ý. Hỏi cụ thể, chẳng hạn: ``Theo biên bản kho A, bên nào phải phản hồi? Dẫn trang PDF và nói rõ nếu tài liệu chưa nêu ngày nhận.''
+\item Bấm trích dẫn nếu có để đối chiếu đoạn hoặc trang gốc. Nếu câu trả lời thiếu căn cứ hoặc dẫn sai nguồn, chọn lại đúng tài liệu rồi hỏi lại. Để cân nhắc cách xử lý, mở \textbf{Đề xuất giải pháp} trên thẻ tài nguyên, nêu ràng buộc thực tế rồi bấm \textbf{Đề xuất lại}. So sánh các giả định và ưu, nhược điểm trước khi chọn.
+\end{enumerate}
+
+Hình~\ref{fig:deskguide-pdf} đặt câu trả lời cạnh trang tài liệu được mở từ trích dẫn.
+\DeskGuideImage{pdf-citation}{Hội thoại mẫu và trang PDF mở từ trích dẫn (dữ liệu minh họa).}{fig:deskguide-pdf}
+
+\subsection{Rà soát và gửi email}
+\begin{enumerate}
+\item Trong chat, yêu cầu rõ: ``Soạn nháp email đề nghị xác nhận lịch nghiệm thu; chưa gửi.'' Mở thẻ nháp ngay trong chat hoặc trong \textbf{Bản nháp} của dự án. Nếu trả lời theo một phương án, mở \textbf{Đề xuất giải pháp} từ chính thư nguồn rồi dùng thao tác trả lời ở phương án đã chọn.
+\item Kiểm tra trường \textbf{Đến}, tiêu đề, nội dung và tệp đính kèm. Nếu dùng \texttt{@all}, rà từng địa chỉ để tránh gửi thông tin nội bộ cho khách. Thẻ nháp trong chat cho phép tối đa 20 tệp, tổng cộng không quá 18 MiB. Nếu nội dung nói ``xin gửi kèm'', kiểm tra tệp thực sự có trong danh sách.
+\item Chỉ bấm \textbf{Gửi email} khi đã đọc lại. Nếu chưa rõ thư đã đi, bấm \textbf{Kiểm tra kết quả} và đối chiếu mục \textbf{Đã gửi} trong Gmail của đúng tài khoản. Không tạo lượt gửi mới khi chưa xác định được kết quả cũ.
+\end{enumerate}
+
+Hình~\ref{fig:deskguide-email} cho thấy các trường cần kiểm tra trước khi gửi.
+\DeskGuideImage{email-draft}{Thẻ nháp email trước khi gửi (dữ liệu minh họa).}{fig:deskguide-email}
+
+\subsection{Duyệt lịch và kiểm tra sự kiện trên Google}
+\begin{enumerate}
+\item Mở \textbf{Đặt lịch} trên tài nguyên và chọn \textbf{Trích xuất từ nguồn}, hoặc yêu cầu chat soạn nháp với ngày, giờ rõ ràng. Nếu có nhiều nháp, chọn đúng cuộc hẹn. Có thể mở lại nháp đang chờ từ \textbf{Bản nháp}.
+\item Ở bước \textbf{Thời gian}, kiểm tra ngày theo giờ Việt Nam (UTC+07). Chọn \textbf{Cả ngày} nếu đúng là sự kiện cả ngày; nếu không, điền đủ giờ bắt đầu và kết thúc. Giờ tự gợi ý chưa phải giờ đã thống nhất. Bấm \textbf{Tiếp tục} và kiểm tra tiêu đề, mô tả, tần suất lặp và hạn chót riêng. Hạn nộp tài liệu không nhất thiết là ngày họp.
+\item Nếu chưa chắc, bấm \textbf{Lưu nháp}. Nếu có cảnh báo trùng giờ, ưu tiên đổi giờ; chỉ chọn \textbf{Tôi vẫn muốn tạo lịch vào khung giờ này} khi thực sự chấp nhận hai lịch trùng nhau. Không coi lỗi kết nối là kết quả ``không trùng''. Với lịch lặp quan trọng, xem thêm các lần lặp tương lai trong Google Calendar.
+\item Chỉ bấm \textbf{Duyệt và tạo lịch} khi muốn ghi vào lịch chính của tài khoản Google đang kết nối. Khi xác nhận thành công, dùng \textbf{Mở Google Calendar} để kiểm tra. Nếu chưa rõ kết quả, mở lại \emph{cùng nháp} và dùng \textbf{Kiểm tra lại kết quả}; đừng tạo nháp mới hoặc nhập thêm bản lịch vào Google. Với lịch đã duyệt, dấu ba chấm có \textbf{Kiểm tra trên Google} và \textbf{Hoàn tác lịch}. Hoàn tác sẽ xóa sự kiện trên Google nhưng giữ lại nháp để sửa.
+\end{enumerate}
+
+Hình~\ref{fig:deskguide-calendar} minh họa cảnh báo trùng khung giờ trước khi duyệt.
+\DeskGuideImage{calendar-review}{Kiểm tra khung giờ của nháp lịch và cảnh báo trùng (dữ liệu minh họa).}{fig:deskguide-calendar}
+
+\subsection{Nhận nhắc lịch}
+Trong \textbf{Cấu hình dự án}, mục \textbf{Nhắc lịch trước} cho chọn 10, 15, 30 hoặc 60 phút. Chọn trước khi duyệt lịch mới; đừng giả định đổi cấu hình dự án sẽ sửa giờ nhắc của các sự kiện đã tạo. DeskHive hiện thông báo \textbf{Lịch sắp diễn ra} cho lịch của các dự án khi tab DeskHive đang hiển thị và đã kết nối Google. Không có thông báo từ DeskHive khi đóng tab; nếu cần nhắc ngoài ứng dụng, kiểm tra cài đặt thông báo của sự kiện trên Google Calendar.
+
+\subsection{Xử lý sự cố mà không mất dữ liệu}
+\begin{description}
+\item[Không vào được DeskHive.] Kiểm tra đúng địa chỉ. Nếu trang không mở, nhờ người cài kiểm tra dịch vụ. Nếu bước Google hết hạn, đăng nhập lại từ đầu; nếu báo tài khoản chưa được phép hoặc sai địa chỉ quay về, gửi tên lỗi cho người quản trị, không gửi đường dẫn đăng nhập đầy đủ.
+\item[Thư có trong Gmail nhưng dự án trống.] Kiểm tra đúng tài khoản, đúng nhãn trên thư và bộ lọc trong \textbf{Tài nguyên}, rồi đồng bộ lại. Chuông Inbox không xử lý lại toàn bộ thư cũ. Chỉ gắn nhãn thủ công trong Gmail nếu thực sự muốn đưa thư vào dự án.
+\item[Không gửi được câu hỏi hoặc không có nháp lịch.] Kiểm tra ô chat có nội dung, đã chọn mô hình và lượt trước đã kết thúc. Nếu lỗi kéo dài, nhờ kiểm tra cấu hình mô hình; không chuyển sang dịch vụ từ xa chỉ để thử với dữ liệu mật. Nếu nguồn thiếu ngày hoặc giờ, hỏi người gửi rồi bổ sung trên nháp, không đoán và không xóa PDF để thử lại.
+\item[Nháp bị sửa ở nơi khác hoặc mất mạng giữa thao tác.] Trước khi nạp lại nháp, ghi lại phần cần sửa ở nơi được phép vì thay đổi chưa lưu có thể mất. Nếu mất mạng trong lúc gửi hoặc duyệt lịch, đối soát đúng thư hoặc sự kiện trước khi thao tác tiếp.
+\item[Cần thử hoặc báo lỗi.] Dùng dữ liệu mẫu trong tài khoản được phép. Nếu chỉ muốn xem trước, dừng ở bản nháp, không bật tự phân loại Inbox, không xác nhận lưu trữ, không gửi thư, không duyệt hay hoàn tác lịch. Khi báo lỗi, ghi thao tác, dự án, thời điểm và thông báo đã che dữ liệu riêng; không chia sẻ mã đăng nhập, khóa API, thư đầy đủ hay PDF nội bộ.
+\end{description}

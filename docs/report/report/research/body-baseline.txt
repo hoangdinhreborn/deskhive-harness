@@ -1,0 +1,75 @@
+\section{Bài toán điều phối công việc theo dự án}
+
+Một thư mời nghiệm thu có thể chứa ba loại thông tin ở ba nơi khác nhau: ngày họp trong tiêu đề thư, điều kiện bàn giao trong tệp PDF và danh sách người cần thông báo trong hồ sơ dự án. Nếu chỉ yêu cầu mô hình tóm tắt nội dung thư, người phụ trách vẫn phải mở lại phụ lục, đối chiếu người nhận và tự kiểm tra xem lịch đã được tạo hay chưa. DeskHive (tên ứng dụng trong kho mã: \texttt{deskhive-harness}) tổ chức các thao tác này quanh một dự án, thay vì coi mỗi lượt hỏi đáp là một công việc độc lập.
+
+Trong tình huống trên, đầu ra hữu ích không chỉ là một đoạn văn ngắn hơn. Người phụ trách cần biết điều khoản đến từ trang nào, hạn chót nào đã được nêu rõ, giờ kết thúc nào còn thiếu và thư nào mới chỉ là bản nháp. Ba yêu cầu chi phối thiết kế vì thế là giữ được nguồn để đối chiếu, không lấy nhầm tài nguyên của dự án khác và phân biệt kết quả phân tích với hành động đã thực hiện bên ngoài ứng dụng.
+
+\section{Kiến trúc và ranh giới dữ liệu}
+
+\subsection{Từ trình duyệt đến dịch vụ nghiệp vụ}
+
+Giao diện React được xây dựng bằng Vite. Khi mở ứng dụng, giao diện hỏi backend về trạng thái kết nối Google trước khi tải không gian làm việc. Dấu hiệu đăng nhập thành công trên URL không tự cấp quyền mở giao diện dự án. Sau bước này, trạng thái giao diện ghi nhận dự án và phiên trò chuyện đang chọn. Cơ chế nhắc lịch phía trình duyệt chỉ được kích hoạt khi cả không gian làm việc và kết nối Google đã sẵn sàng.
+
+Backend FastAPI phân nhóm API theo nghiệp vụ: xác thực, dự án, hộp thư, tài liệu, chat, phương án, lịch, tác vụ, phản hồi và cấu hình mô hình. Khi khởi động, backend khởi tạo cơ sở dữ liệu và, nếu cấu hình cho phép, bật tiến trình thăm dò thư. Nhờ đó, việc phát hiện thư mới không phụ thuộc vào việc người dùng có đang mở đúng màn hình hộp thư hay không. Ngược lại, nút nhắc lịch trên trình duyệt không thể thay thế một backend đã dừng.
+
+\subsection{Trạng thái cục bộ và hệ thống bên ngoài}
+
+SQLite lưu trạng thái nghiệp vụ; thư mục dữ liệu trên máy chủ giữ cả tệp PDF, báo cáo và token. Một tài nguyên được truy xuất trong phạm vi dự án: chẳng hạn, dịch vụ tinh chỉnh phương án tìm tài liệu hoặc thư bằng cả mã dự án lẫn mã tài nguyên; nếu không tìm thấy thì trả lỗi thay vì tìm sang dự án khác. Nháp lịch còn có thể mang mã tài nguyên nguồn hoặc mã phiên chat. Liên kết này cho phép người dùng tiếp tục chỉnh nháp sau một lượt trò chuyện mà không cần tạo sự kiện mới.
+
+Ranh giới dự án không đồng nghĩa với cách ly nhiều người dùng trên một máy chủ công cộng. README mô tả cách vận hành mỗi thành viên một bản cài và một tài khoản Google. Hơn nữa, lưu SQLite trên máy không có nghĩa là mọi nội dung đều ở nguyên trên máy: Gmail và Google Calendar cần kết nối tới Google; dữ liệu dùng để suy luận còn có thể tới nhà cung cấp AI nếu người vận hành chọn một đầu cuối từ xa.
+
+\section{Xử lý thư và tài liệu có căn cứ}
+
+\subsection{Từ Inbox tới tài nguyên của dự án}
+
+Theo dõi Inbox và nhập thư từ nhãn dự án là hai việc khác nhau. Khi bật theo dõi, người dùng có thể đặt điều kiện theo địa chỉ gửi, tên miền chính xác hoặc cụm từ trong tiêu đề. Nếu xác định được đúng một đích hợp lệ, ứng dụng gắn nhãn và đưa thư ra khỏi Inbox; thao tác này không xóa thư hay đánh dấu đã đọc. Khi không có đích theo luật, người dùng có thể bật phân loại bằng mô hình cục bộ hoặc tự xem thư và chọn nhãn. Giữ thư chưa chắc chắn trong Inbox giúp tránh tình huống người phụ trách không còn thấy thư nhưng dự án đúng cũng chưa nhận được nó.
+
+Sau khi gắn nhãn, đồng bộ dự án đọc thư từ nhãn tương ứng. Nếu thư mới đến khi lần đồng bộ trước vẫn đang chạy, yêu cầu đồng bộ mới không được xóa theo lần chạy cũ. Đây là một khác biệt quan trọng giữa hai tín hiệu: hoàn thành việc đọc nhãn ở thời điểm trước không có nghĩa là mọi thư vừa đến đều đã được nhập. Bộ kiểm thử tích hợp dựng đúng thứ tự xen kẽ này bằng hai phiên truy cập cơ sở dữ liệu.
+
+\subsection{Từ PDF tới bản tóm tắt và phương án}
+
+Với PDF tải lên hoặc nhập từ thư, lớp xử lý tài liệu trích văn bản một lần, lập danh sách trang, rồi chia văn bản thành các đoạn có độ dài và phần chồng lấn theo cấu hình. Mỗi đoạn mang chỉ số đoạn và danh sách số trang nguồn. Khi một điều khoản bắt đầu ở cuối trang này và kết thúc ở đầu trang sau, giữ nhiều số trang cho cùng một đoạn chính xác hơn là gán toàn bộ điều khoản cho trang đầu.
+
+Tác nhân tóm tắt tạo bốn nhóm thông tin: tổng quan điều hành, luận điểm chính, quyết định hoặc cam kết, và các mốc thời gian. Với văn bản dài, cách xử lý theo từng phần rồi tổng hợp cho phép làm việc trong giới hạn ngữ cảnh của mô hình. Giới hạn quan trọng nằm ngay ở đầu vào: nếu bộ đọc không lấy được văn bản, dịch vụ xử lý ngữ cảnh báo lỗi thay vì tiếp tục tạo bản tóm tắt từ dữ liệu rỗng. Vì vậy, PDF quét chỉ có hình không nên được coi là đã đọc thành công chỉ vì hệ thống đếm được số trang.
+
+Khi cần chọn hướng xử lý, người dùng có thể bổ sung ràng buộc cho phương án của chính tài nguyên đang xem, chẳng hạn ``không dời ngày bàn giao''. Dịch vụ lấy lại văn bản nguồn đã lưu, ghép lịch sử ràng buộc và yêu cầu mô hình đưa ra từ một đến ba phương án có bước thực hiện, ưu điểm và nhược điểm. Kết quả phải đúng cấu trúc trước khi ghi. Mỗi lần cập nhật có số phiên bản: nếu một cửa sổ khác đã thay đổi phương án, yêu cầu dùng phiên bản cũ bị từ chối. Cơ chế này tránh việc kết quả suy luận đến muộn ghi đè lựa chọn mới hơn; nó không xác nhận rằng phương án do mô hình đề xuất là khả thi trong thực tế.
+
+\section{Từ hội thoại tới hành động được duyệt}
+
+\subsection{Soạn thư mà không tự quyết định người nhận}
+
+Giả sử người dùng yêu cầu ``soạn email báo cho các thành viên dự án''. Phạm vi người nhận đã rõ nhưng không có địa chỉ cụ thể trong câu lệnh. Ứng dụng có thể tra danh sách thành viên của dự án thay vì chấp nhận một địa chỉ do mô hình tự điền. Trong ca kiểm thử tương ứng, cơ sở dữ liệu có hai dự án, mỗi dự án có một thành viên; lời gọi công cụ đầu tiên chứa địa chỉ tự đặt bị từ chối. Lần gọi sửa lại tạo nháp cho đúng một người của dự án hiện tại. Kết quả công cụ báo số người nhận và \texttt{sent=false}, còn giao diện nhận nháp có người nhận, tiêu đề và nội dung để rà soát.
+
+Điểm phân chia trách nhiệm nằm ở thao tác gửi: một thông báo ``đã chuẩn bị nháp'' không phải là biên nhận từ Gmail. Luồng gửi làm việc với nội dung đã duyệt. Nếu kết nối gián đoạn sau khi gửi yêu cầu, việc chưa nhận được phản hồi không chứng minh thư chưa gửi. Đối soát với Gmail trước khi thử lại giúp tránh gửi hai bản thông báo cho cùng một cuộc bàn giao.
+
+\subsection{Sửa nháp lịch qua nhiều lượt}
+
+Nháp lịch và sự kiện được xác nhận là hai đối tượng khác nhau. Người dùng có thể bổ sung giờ ở lượt sau mà không làm mất tiêu đề hay ngày đã có. Ví dụ trong bộ kiểm thử, phiên chat đã có một nháp ``Bàn giao''. Khi mô hình xử lý câu ``cỡ 8h đi'' bằng cách yêu cầu tạo nháp mới, công cụ phản hồi rằng đây là lượt bổ sung thời gian. Lần cập nhật sau thay đổi giờ bắt đầu trên chính nháp cũ, tăng phiên bản và để giờ kết thúc trống. Giờ cụ thể do mô hình giả trong phép thử cung cấp; ví dụ này kiểm tra cách sửa nháp, không chứng minh hệ thống luôn hiểu đúng sáng hay tối.
+
+Dịch vụ lịch lưu trạng thái thao tác và chỉ trả liên kết Google của sự kiện đã xác nhận. Các thao tác tạo và hoàn tác được tuần tự hóa trong tiến trình phục vụ một chủ máy; định danh sự kiện và ràng buộc cơ sở dữ liệu hỗ trợ chống trùng sau khi khởi động lại. Khi người dùng hỏi ``đã có lịch trên Google chưa?'', căn cứ trả lời phải là trạng thái sự kiện chứ không phải sự tồn tại của nháp trong lịch sử chat.
+
+\section{Triển khai và quản lý dữ liệu}
+
+Cấu hình Docker Compose trong README chạy hai dịch vụ: giao diện ở cổng 3000 và backend ở cổng 8000. PostgreSQL và Qdrant không phải điều kiện để chạy phiên bản này. Nếu chọn Ollama trên máy chủ, container truy cập dịch vụ qua \texttt{host.docker.internal:11434}; dùng \texttt{localhost} bên trong container sẽ trỏ về chính container. Compose không tự tải mô hình. Với nhà cung cấp khác, người vận hành có thể khai báo đầu cuối, mô hình và khóa sau khi đăng nhập. Các biến môi trường của mô hình chỉ khởi tạo cấu hình cho cơ sở dữ liệu mới, không ghi đè cấu hình đã lưu.
+
+Để đăng nhập và làm việc với thư, lịch, cần bật Gmail API và Google Calendar API, cung cấp thông tin OAuth và đăng ký đúng địa chỉ callback đối với client web. Nên dùng thống nhất tên máy \texttt{localhost} khi mở ứng dụng theo hướng dẫn, tránh đổi qua lại với địa chỉ IP trong cùng phiên xác thực. Backend xóa chuỗi truy vấn callback khỏi thông tin dùng cho nhật ký truy cập và không lặp lại giá trị khóa đã nhập trong phản hồi lỗi kiểm tra dữ liệu cấu hình mô hình.
+
+Dừng container vẫn giữ dữ liệu trong thư mục gắn từ máy chủ. Đối với người quản trị, điều này có hai hệ quả: có thể khởi động lại mà không mất lịch sử, nhưng xóa container không phải là xóa dữ liệu cá nhân. Khi chuyển giao dự án phần mềm chỉ nên chia sẻ mã nguồn và mẫu cấu hình; không chuyển token Google, khóa AI, kho PDF hoặc cơ sở dữ liệu cá nhân cho thành viên khác.
+
+\section{Đánh giá qua các tình huống kiểm thử}
+
+Các ca dưới đây mô tả điều mà bộ kiểm thử backend yêu cầu ở hệ thống. Chúng không phải số liệu đo độ chính xác của mô hình hay kết quả của một lần chạy nghiệm thu.
+
+\begin{description}
+  \item[Luật hộp thư.] Một tên miền có dấu và cụm từ tiêu đề viết hoa, dùng dấu Unicode tổ hợp, được chuẩn hóa trước khi lưu. Khi ứng dụng khách cũ chỉ sửa cấu hình nhắc lịch, danh sách luật vẫn còn; khi gửi rõ danh sách luật rỗng, danh sách mới bị xóa. Hai yêu cầu gần giống nhau ở mức dữ liệu truyền có ý nghĩa nghiệp vụ khác nhau.
+  \item[Tóm tắt có cấu trúc.] Từ một phản hồi mẫu, phép thử kiểm tra riêng ba luận điểm, hai cam kết và hai mốc thời gian thay vì chỉ kiểm tra kết quả khác rỗng. Một ca khác tự tạo PDF một trang chỉ có hình, rồi kiểm tra cảnh báo về bản quét. Hai phép thử phân biệt lỗi diễn giải kết quả với lỗi thiếu văn bản đầu vào.
+  \item[Ngữ cảnh hội thoại.] Ca sửa giờ khởi tạo mười hai tin nhắn, kiểm tra tám tin gần nhất được đưa vào ngữ cảnh mô hình và cuối cùng vẫn chỉ có một bản ghi nháp. Như vậy có thể phát hiện việc tạo trùng ngay cả khi lời đáp trên màn hình nghe có vẻ đúng.
+  \item[Phạm vi địa chỉ.] Ca soạn thư dùng thành viên của hai dự án và kiểm tra cả nội dung gửi cho mô hình, kết quả công cụ lẫn bản nháp đã lưu. Chỉ kiểm tra câu trả lời cuối cùng sẽ bỏ sót lỗi lẫn người nhận hoặc lộ danh sách địa chỉ ở một bước trung gian.
+\end{description}
+
+Các phép thử thay mô hình hoặc dịch vụ Google bằng phản hồi kiểm soát được để tái hiện tình huống khó lặp. Chúng hữu ích cho việc kiểm tra thứ tự thao tác, quyền truy xuất theo dự án và trạng thái sau lỗi. Để đánh giá triển khai thực tế, vẫn cần thử riêng vòng OAuth, khả năng kết nối từ container đến mô hình và độ trung thực của bản tóm tắt trên tài liệu tiếng Việt đại diện. Một bộ đánh giá tiếp theo nên ghi riêng lỗi bỏ sót hạn chót, lỗi thêm cam kết không có trong nguồn và lỗi dẫn sai trang: ba loại này dẫn tới quyết định nghiệp vụ khác nhau dù đều có thể xuất hiện trong một bản tóm tắt trôi chảy.
+
+\section{Kết luận}
+
+Đóng góp chính của DeskHive là nối thư, tài liệu và hội thoại với những bản ghi mà người phụ trách có thể kiểm tra trước khi hành động. Trong ví dụ nghiệm thu, số trang giúp đối chiếu điều kiện bàn giao, phạm vi dự án xác định danh sách nhận thư, còn trạng thái sự kiện phân biệt lời mời dự kiến với lịch đã xác nhận. Chất lượng triển khai vì vậy cần được đánh giá đồng thời ở hai mặt: nội dung do mô hình tạo có trung thành với nguồn hay không, và hệ thống có thực hiện đúng thao tác mà người dùng đã duyệt hay không.
+

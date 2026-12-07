@@ -1,0 +1,59 @@
+\subsection{Mô hình triển khai và điều kiện vận hành}
+Docker Compose tách ứng dụng thành hai dịch vụ. Backend đóng gói Python 3.13, Uvicorn, dữ liệu múi giờ và phông DejaVu; frontend được dựng bằng Node 24 và pnpm 12.15.0 rồi phục vụ qua Nginx. Hai cổng được đưa ra trên loopback. Đường dẫn \texttt{./data} của máy chủ được gắn vào backend, nhờ đó vòng đời dữ liệu không gắn với vòng đời container. PostgreSQL, Qdrant và dịch vụ mô hình không nằm trong cấu hình Compose này. Mô hình cục bộ nếu được chọn vẫn là một tiến trình cần kết nối riêng; địa chỉ nhìn từ container không giống địa chỉ nhìn từ trình duyệt.
+
+Ba phép kiểm tra thường bị xem là tương đương: yêu cầu HTTP tới backend thành công; tài khoản cho phép truy cập Gmail và Calendar; mô hình trả được một kết quả có cấu trúc. Trên thực tế, \texttt{/health} chỉ kiểm tra tiến trình HTTP. Trạng thái Google còn phụ thuộc vào cấu hình và token hiện có; khả năng suy luận phụ thuộc vào đường mạng, model và tài nguyên máy. Một cổng vẫn trả HTTP 200 trong khi luồng tóm tắt thất bại vì máy chủ mô hình không sẵn sàng. Do đó, tiêu chí triển khai phải phân tầng: giao diện tải được, API phục vụ, kết nối nghiệp vụ hoạt động, và giao dịch có tác động bên ngoài được đối soát.
+
+Đối với kết nối Google, loại client Web và Desktop có quy tắc callback khác nhau. Client Web phải đăng ký đầy đủ địa chỉ nhận mã, bao gồm cổng và đường dẫn. Giao diện dùng địa chỉ khác để nhận trình duyệt quay lại sau khi backend trao mã. Phân biệt hai đích này giúp giải thích tại sao chứng nhận đã đăng nhập không chỉ phụ thuộc việc mở được giao diện, và tại sao đổi hostname giữa các bước có thể làm mất tương quan với cookie dùng xác minh lượt đăng nhập.
+
+\subsection{Phân lớp cấu hình và tác động khi thay đổi}
+
+Bảng~\ref{tab:deploy-env} nêu những biến cần đối chiếu khi UI không thấy API, mô hình không phản hồi hoặc Google báo sai callback. Compose đọc \texttt{.env} cho backend, nhưng các giá trị ghi rõ tại \texttt{environment} được ưu tiên hơn. Địa chỉ API của frontend lại được Vite đóng vào mã chạy trên \emph{trình duyệt}; không dùng tên dịch vụ nội bộ Docker cho giá trị đó.
+
+{\small
+\ReportTableWidth{2}
+\begin{longtable}[l]{@{}P{0.38}P{0.62}@{}}
+\caption{Các biến cấu hình ảnh hưởng đến triển khai DeskHive}\label{tab:deploy-env}\\
+\toprule
+\textbf{Biến} & \textbf{Giá trị và cách sử dụng}\\\midrule\endfirsthead
+\multicolumn{2}{@{}l@{}}{\small Bảng~\ref{tab:deploy-env} (tiếp theo)}\\
+\toprule
+\textbf{Biến} & \textbf{Giá trị và cách sử dụng (tiếp)}\\\midrule\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+\path{VITE_API_BASE_URL} & Mặc định \url{http://localhost:8000}. Nếu đổi API mà UI vẫn gọi địa chỉ cũ, dựng lại frontend.\\
+\path{DATABASE_URL} & Compose ấn định \path{sqlite:///./data/assistant.db}. Muốn đổi vị trí thật sự, phải kiểm tra cả bind mount lẫn cấu hình Compose.\\
+\path{OLLAMA_BASE_URL} & Chạy trực tiếp: \url{http://localhost:11434}; trong Compose: \url{http://host.docker.internal:11434}. Với URL provider ghi loopback, adapter còn có thể đổi tên máy theo \path{LLM_LOOPBACK_HOST}.\\
+\path{LLM_BASE_URL}, \path{LLM_MODEL} & Khi chưa có bản ghi runtime, đầu cuối khác Ollama lấy mô hình và giao thức từ cấu hình này cùng \path{LLM_PROTOCOL}; sửa chúng không thay provider đã lưu.\\
+\path{LLM_API_KEY_ENV} & Chỉ ghi \emph{tên} biến (ví dụ \path{CUSTOM_LLM_API_KEY}); giá trị bí mật nằm ở biến được gọi tên trên backend, không nằm trong bundle trình duyệt.\\
+\path{GOOGLE_OAUTH_REDIRECT_URI} & Đích nhận mã tại backend. Với client Web, phải trùng cả scheme, host, cổng và đường dẫn đã đăng ký.\\
+\path{GOOGLE_OAUTH_FRONTEND_URL} & Đích trả trình duyệt về sau trao mã; mặc định \url{http://localhost:3000}. Đây không phải callback nhận mã Google.\\
+\end{longtable}}
+
+\subsection{Phạm vi ủy quyền và vòng đời thông tin xác thực}
+
+Bảng~\ref{tab:deploy-scopes} giải thích sáu scope mà luồng trình duyệt thực sự yêu cầu. Ngoại trừ \texttt{openid}, các tên trong bảng đều là hậu tố của \url{https://www.googleapis.com/auth/}. Cấp quyền chỉ cho phép ứng dụng thực hiện thao tác tương ứng; đăng nhập thành công không phải là gửi thư hoặc tạo lịch.
+
+{\small
+\ReportTableWidth{2}
+\begin{longtable}[l]{@{}P{0.32}P{0.68}@{}}
+\caption{Các scope Google được yêu cầu và lý do nghiệp vụ}\label{tab:deploy-scopes}\\
+\toprule
+\textbf{Scope} & \textbf{Vì sao ứng dụng yêu cầu}\\\midrule\endfirsthead
+\multicolumn{2}{@{}l@{}}{\small Bảng~\ref{tab:deploy-scopes} (tiếp theo)}\\
+\toprule
+\textbf{Scope} & \textbf{Vì sao ứng dụng yêu cầu (tiếp)}\\\midrule\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+\texttt{gmail.modify} & Đọc thư, lấy tệp đính kèm và sửa nhãn: chẳng hạn chuyển thư khỏi Inbox sang nhãn dự án. Chỉ quyền đọc không đủ cho bước sửa nhãn.\\
+\texttt{gmail.send} & Dùng chức năng gửi thư qua Gmail sau khi người dùng duyệt; đây là scope được khai báo bên cạnh \texttt{gmail.modify}.\\
+\texttt{calendar.events} & Đọc/đối soát sự kiện và ghi sự kiện trên lịch chính, kể cả xóa sự kiện khi hoàn tác. Không xin quyền quản trị toàn bộ lịch.\\
+\texttt{openid} & Nhận ID token để xác minh danh tính từ Google trong lượt đăng nhập.\\
+\texttt{userinfo.email} & Lấy địa chỉ email đã xác minh, so với email chủ máy khi có cấu hình giới hạn tài khoản.\\
+\texttt{userinfo.profile} & Lấy tên hiển thị; nếu không có tên thì dùng email. Ứng dụng không lưu ảnh đại diện từ Google trong luồng này.\\
+\end{longtable}}
+
+\textbf{Trước khi chuyển sang Google.} Backend chuẩn hóa địa chỉ bắt đầu theo origin của callback đã cấu hình; chỉ cho HTTP trên loopback, còn tên miền khác phải dùng HTTPS và client Web. Luồng dùng endpoint xác thực và đổi mã cố định của Google. Backend yêu cầu quyền truy cập ngoại tuyến, sinh nonce và bộ kiểm chứng PKCE; state liên kết lượt đi với cookie \texttt{soviec\_oauth\_state} (HttpOnly, SameSite=Lax, thêm Secure khi dùng HTTPS). Có tối đa 32 lượt chờ trong RAM, mỗi lượt 10 phút. Nếu restart backend hoặc callback đến worker khác, phải đăng nhập lại.
+
+\textbf{Khi trình duyệt quay về.} Backend so khớp state với cookie, lấy lượt chờ ra một lần và kiểm tra hạn trước khi trao mã. Sau trao đổi, backend kiểm tra quyền Gmail/Calendar, sự hiện diện của refresh token và ID token, xác minh ID token theo client ID, đối chiếu nonce và email đã xác minh. Nếu đặt \path{OWNER_EMAIL}, email phải trùng. Cookie được xóa; UI chỉ nhận cờ thành công hoặc mã lỗi, không nhận token. Frontend hỏi lại \path{/api/auth/google/status}; cờ thành công trên URL không tự mở workspace. Trạng thái này kiểm tra tệp cục bộ, không chứng minh lần gọi tiếp theo tới Google sẽ thành công.
+
+\textbf{Sau khi cấp quyền.} Backend ghi cùng bộ token vào hai tệp JSON của Gmail và Calendar bằng tệp tạm rồi thay từng tệp; ghi riêng hồ sơ hiển thị. Ghi nguyên tử từng tệp tránh đọc phải tệp dở dang, \emph{không} mã hóa nội dung. Khóa Fernet dùng cho bí mật provider đã lưu không bảo vệ hai JSON Google. Hạn chế quyền đọc \texttt{.env}, thư mục token và bản sao lưu cho tài khoản vận hành; không chia sẻ chúng cùng mã nguồn. Backend loại query callback khỏi access log Uvicorn; nếu thêm proxy, phải cấu hình log của proxy riêng. Đăng xuất chỉ đóng phiên giao diện, không thu hồi quyền ở Google và không dừng đồng bộ nền. Đây là mô hình một chủ máy: không công bố hai cổng như một dịch vụ nhiều người dùng chỉ vì đã bật OAuth.

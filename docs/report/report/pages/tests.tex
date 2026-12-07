@@ -1,0 +1,28 @@
+\subsection{Kiểm thử theo nhóm nghiệp vụ}\label{sec:tests-summary}
+Bảng~\ref{tab:tests-summary} tách số hàm trong mã khỏi số ca sau khi khai triển tham số. Chẳng hạn, cùng một hàm tra lịch bận có bốn đầu vào lỗi nhưng chỉ có hai cách ứng xử mong đợi.
+
+\begingroup\small
+\ReportTableWidth{4}
+\begin{longtable}[l]{@{}P{0.28}N{0.08}N{0.07}P{0.57}@{}}
+\caption{Phạm vi kiểm thử backend và các ca tiêu biểu trong mã nguồn}\label{tab:tests-summary}\\
+\toprule
+\textbf{Nhóm} & \textbf{Hàm} & \textbf{Ca} & \textbf{Điều kiện kiểm tra tiêu biểu}\\ \midrule
+\endfirsthead
+\multicolumn{4}{@{}l@{}}{\small Bảng~\ref{tab:tests-summary} (tiếp theo)}\\
+\toprule
+\textbf{Nhóm} & \textbf{Hàm} & \textbf{Ca} & \textbf{Điều kiện kiểm tra tiêu biểu}\\ \midrule
+\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+API và phân trang & 10 & 10 & Năm lịch, cỡ trang hai; trang cuối một mục, API cũ vẫn trả năm.\\
+Lịch và Google Calendar & 13 & 16 & Phân biệt lỗi cần đăng nhập lại (401) với lỗi có thể thử lại (503).\\
+Hội thoại và thư nháp & 9 & 11 & Chỉ tám tin gần nhất vào mô hình; sửa giờ không sinh nháp thứ hai.\\
+Email, PDF đính kèm và Gmail & 18 & 18 & Cắt bản xem trước ở 12.000 ký tự và không tải tệp đính kèm.\\
+Phân loại và định tuyến inbox & 28 & 45 & Đã ghi nhãn nhưng mất phản hồi; khởi động lại phải đối soát, không ghi lần hai.\\
+Cô lập dự án & 12 & 21 & Dự án khác không tải được PDF; khôi phục dự án gốc đọc lại đúng byte.\\
+PDF và tác tử phân tích & 16 & 16 & PDF năm trang sinh ít nhất hai đoạn, mỗi đoạn không quá 100 token ước lượng.\\
+Tác vụ, phản hồi và dữ liệu học & 7 & 7 & Phân biệt bản được chọn/bị loại trong DPO và thưởng cho bản sửa trong GRPO.\\
+\midrule Tổng & 113 & 144 & 21 mô-đun pytest; không tính ba script smoke.\\
+\end{longtable}\endgroup
+
+Không tìm thấy bộ test riêng trong cây mã frontend hoặc training của nhánh khảo sát. Kiểm tra kiểu TypeScript không thay thế kiểm thử thao tác trình duyệt; kiểm thử xuất dữ liệu DPO/GRPO và hợp đồng API không đo chất lượng sau huấn luyện. Ba kịch bản thăm dò EML, gửi Gmail và tạo/xóa lịch Google không nằm trong số ca kiểm thử tự động ở bảng.

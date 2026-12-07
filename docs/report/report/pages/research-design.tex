@@ -1,0 +1,84 @@
+\subsection{Phân tích yêu cầu và cơ sở lựa chọn kiến trúc}
+\label{subsec:research-design}
+
+\subsubsection{Phạm vi dự án và các mức xác nhận}
+
+Các ca sử dụng ở Bảng~\ref{tab:ui-functions} xác định công việc cần hỗ trợ; ở mức thiết kế, câu hỏi là \emph{bản ghi nào đủ để kết luận công việc đã đạt một trạng thái nhất định}. Ví dụ, ``đã tìm thấy điều khoản bàn giao'', ``đã lưu lời mời dự kiến'' và ``đã xác nhận cuộc hẹn'' là ba kết luận khác nhau. Kết luận đầu đòi hỏi câu trích hỗ trợ đúng nhận định; kết luận thứ hai đòi hỏi một nháp có thể mở lại độc lập với câu trả lời của mô hình; kết luận cuối đòi hỏi bằng chứng từ lịch của tài khoản đang kết nối. Khi chỉ có ngày hạn chót, một nháp thiếu giờ phản ánh nguồn tốt hơn một sự kiện đầy đủ nhưng có giờ do hệ thống suy đoán. Yêu cầu bảo toàn chỗ thiếu thông tin có thể làm tăng số lượt rà soát, đổi lại không biến một giả định thành lịch làm việc của người khác.
+
+\paragraph{Phạm vi của đối tượng không phải phạm vi của tài khoản.}
+DeskHive lấy dự án làm đơn vị tổ chức tài liệu, phiên và kết quả phân tích. Định danh tài nguyên chỉ có nghĩa khi kèm phạm vi sở hữu; biết mã một tài liệu không đồng nghĩa nó được phép đi vào ngữ cảnh của phiên đang mở. Việc lọc phải xảy ra \emph{trước} khi chuyển văn bản sang mô hình, vì che nguồn ở giao diện sau suy luận không thu lại được những gì đã truyền đi. Lối tương thích cho bản ghi cũ chỉ quy về phạm vi dữ liệu cũ, không tự mở rộng sang tất cả dự án (Mục~\ref{sec:dh-api}). Một ca hồi quy được thiết kế để dựng hai dự án, gửi phiên hoặc tài liệu của dự án thứ hai vào yêu cầu của dự án thứ nhất, rồi đối chiếu cả phản hồi từ chối và việc mô hình không được gọi. Hai điều kiện này tách lỗi trả nhầm đối tượng khỏi lỗi để nội dung rời phạm vi trước khi trả lỗi. Lần chạy đã ghi nhận dừng ở phép so sánh tài nguyên trước khi tới các kiểm tra chat trong ca này; chúng là tiêu chí kiểm tra, chưa phải kết quả đạt, và không thay cho xác thực nhiều chủ máy.
+
+Ngược lại, thời gian bận là thuộc tính của người dùng chung lịch chứ không phải của một hồ sơ dự án. Hai nháp ở hai dự án có thể cùng tên mà vẫn là hai đối tượng nghiệp vụ; tuy nhiên, một sự kiện của dự án này vẫn có thể chiếm khung giờ của dự án kia. Phép kiểm xung đột đọc lịch chính và cả sự kiện cục bộ đang chờ hoặc thuộc dữ liệu cũ, không chỉ đọc lịch của dự án hiện tại. Một cuộc họp được tạo trực tiếp trên Google cũng có thể làm phát sinh xung đột~\cite{calendar}. Đây là ngoại lệ có chủ đích đối với yêu cầu giới hạn ngữ cảnh: dùng chung thông tin bận để lập lịch không cho phép hội thoại của dự án này đọc PDF hoặc thư của dự án kia. Một kiểm tra có ý nghĩa phải giữ đúng cả hai vế, không lấy việc phát hiện trùng giờ làm dấu hiệu lẫn tài nguyên.
+
+\paragraph{Giới hạn của bản cài một chủ máy.}
+Cấu hình Compose mặc định công bố hai cổng trên loopback~\cite{compose}. OAuth xác định tài khoản và quyền mà backend có thể dùng ở Google~\cite{oauth}; xác nhận OAuth trên giao diện không phải cơ chế phân quyền từng yêu cầu nghiệp vụ theo từng thành viên. Địa chỉ trong danh sách dự án có vai trò liên hệ, không phải một tài khoản DeskHive độc lập. Ranh giới nghiên cứu do đó là điều phối nhiều dự án của một chủ máy, không phải cộng tác đồng thời trong một dịch vụ nhiều người dùng. Tương tự, nguồn thư và lịch vẫn ở ngoài máy chủ cục bộ; văn bản dự án dùng cho suy luận có thể được chuyển đến nhà cung cấp đã chọn. Yêu cầu cô lập ngữ cảnh và yêu cầu dữ liệu không ra ngoài máy là hai điều kiện riêng, không suy ra lẫn nhau.
+
+\subsubsection{Quyết định kiến trúc và đánh đổi}
+
+Bảng~\ref{tab:research-design-decisions} không liệt kê lại các thành phần ở Mục~\ref{sec:dh-api}; bảng đối chiếu các lựa chọn với phương án khác và cho biết mỗi lựa chọn từ chối bảo đảm điều gì. Các phương án đối chiếu là giả định phân tích, không phải những phiên bản từng được triển khai hoặc đo hiệu năng.
+
+\begingroup\small
+\ReportTableWidth{3}
+\begin{longtable}[l]{@{}P{0.25}P{0.37}P{0.38}@{}}
+\caption{Quyết định kiến trúc, lợi ích và phần bảo đảm còn thiếu}\label{tab:research-design-decisions}\\
+\toprule
+\textbf{Quyết định} & \textbf{Lợi ích so với phương án đối chiếu} & \textbf{Chi phí hoặc giới hạn}\\\midrule\endfirsthead
+\multicolumn{3}{@{}l@{}}{\small Bảng~\ref{tab:research-design-decisions} (tiếp theo)}\\
+\toprule
+\textbf{Quyết định} & \textbf{Lợi ích so với phương án đối chiếu} & \textbf{Chi phí hoặc giới hạn}\\\midrule\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+CSDL quan hệ cục bộ và tệp gốc riêng & Thay vì tra lại dịch vụ nguồn cho mọi lượt, giữ được trạng thái dự án và bản nguồn đã nhập để đối chiếu. So với CSDL chạy thành dịch vụ riêng, giảm số thành phần cho một bản cài. & Giao dịch CSDL không bao trùm hệ tệp. Một hàng còn tồn tại không chứng minh PDF còn mở được; không suy ra khả năng điều phối nhiều máy.\\
+Truy xuất trong tập nguồn đã chọn & Thay vì tự tìm trên toàn bộ kho, có thể xác định tập nguồn nào được phép đi vào suy luận và kiểm mối liên hệ giữa trang, đoạn trích và tài liệu. & Từ khóa và ngân sách ngữ cảnh giới hạn độ bao phủ; nguồn không tìm thấy hoặc không được chọn chưa chắc không chứa câu trả lời.\\
+Bộ chuyển đổi nhà cung cấp và hợp đồng nghiệp vụ ở backend & Không gắn quyền đọc nguồn hoặc quyền lập nháp vào giao thức công cụ của một hãng. Cùng một quy tắc kiểm tra có thể áp dụng khi đổi đầu cuối. & Tương thích giao thức không làm các mô hình tương đương về chất lượng; đổi nơi suy luận có thể đổi nơi tiếp nhận dữ liệu.\\
+Nháp cục bộ trước tác động bên ngoài & So với thực thi ngay theo câu trả lời, giữ được điểm để đối chiếu ý định, nguồn và nội dung đã duyệt trước khi gửi thư hoặc tạo lịch. & Cần phân biệt nháp, yêu cầu đang xử lý và kết quả khó xác nhận; không thể gộp thành một giao dịch với Google.\\
+\end{longtable}
+\endgroup
+
+\paragraph{Mô hình là bộ suy luận, không là nơi quyết định thẩm quyền.}
+Các bộ chuyển đổi chuẩn hóa thông điệp và phản hồi từ các giao thức khác nhau, còn bộ chạy hội thoại quyết định nguồn nào được đọc và phản hồi nào đủ điều kiện lưu. Chọn cách này thay cho việc trao quyền thực thi trực tiếp cho mô hình giúp quy tắc nghiệp vụ không thay đổi theo khả năng gọi công cụ của từng nhà cung cấp. Sự độc lập đó cũng cho phép phân biệt lỗi kết nối với câu trả lời không hợp lệ: một phản hồi đúng giao thức vẫn có thể thiếu căn cứ; một lần gọi báo lỗi không chứng minh yêu cầu nghiệp vụ không thể giải quyết bằng dữ liệu khác. Cơ chế gọi mô hình không tự phát lại khi hết thời gian chờ; chuyển sang lựa chọn dự phòng được giới hạn cho lỗi thiếu bộ nhớ ở đầu cuối cục bộ, với lựa chọn dự phòng cũng phải là cục bộ. Như vậy dự phòng không phải cơ chế tự gửi dữ liệu sang dịch vụ từ xa khi suy luận tại máy thất bại. Ca kiểm thử từ chối xác thực kiểm rằng lần gọi lỗi không âm thầm đổi mô hình, chứ không bảo đảm mọi đầu cuối có cùng hành vi.
+
+\paragraph{Truy xuất được khác với truy xuất đủ.}
+Thay vì đưa cả tài liệu hoặc cả kho thư vào mỗi lượt, hệ thống lấy bằng chứng từ danh mục nguồn theo dự án, rồi dựng trích dẫn từ đoạn có sẵn (Mục~\ref{subsec:ingest-source}, Bảng~\ref{tab:act-tools}). Chẳng hạn, câu ``gửi bản đối soát trước khi ký'' là một điều kiện về thứ tự, không phải căn cứ để kết luận ``ký vào ngày ghi ở thư mời''. Một đoạn thực sự tồn tại vẫn có thể bị mô hình gán cho một kết luận sai. Kiểm chứng vì thế có hai câu hỏi: đoạn có đúng xuất xứ không và đoạn có đủ nghĩa để suy ra nhận định không. Lựa chọn truy xuất theo từ khóa và cửa sổ có giới hạn thuận lợi cho câu hỏi có thuật ngữ rõ; nó có thể bỏ qua một cách diễn đạt tương đương hoặc một ngoại lệ nằm ngoài đoạn được lấy. Kho chỉ mục ngữ nghĩa là phương án có thể cải thiện độ bao phủ, nhưng cũng làm phát sinh phiên bản chỉ mục, chi phí đồng bộ khi nguồn thay đổi và yêu cầu kiểm lại phạm vi của từng kết quả. Không có phép đo trong phần này để kết luận phương án nào truy xuất tốt hơn.
+
+\subsubsection{Xuất xứ, vòng đời và giá trị bằng chứng của dữ liệu}
+
+Vòng đời dưới đây phân loại dữ liệu theo vai trò kiểm chứng, thay vì theo tên bảng vật lý ở Bảng~\ref{tab:dh-db-tables} hoặc vị trí tệp ở Bảng~\ref{tab:deploy-storage}. Một hệ thống có thể giữ đồng thời nhiều biểu diễn của cùng một nội dung, nhưng mỗi biểu diễn chỉ trả lời được một loại câu hỏi. Bảng~\ref{tab:research-design-lifecycle} nêu những mốc làm thay đổi cách diễn giải chúng.
+
+\begingroup\small
+\ReportTableWidth{3}
+\begin{longtable}[l]{@{}P{0.24}P{0.39}P{0.37}@{}}
+\caption{Nguồn, vòng đời cục bộ và giá trị kiểm chứng của từng lớp dữ liệu}\label{tab:research-design-lifecycle}\\
+\toprule
+\textbf{Lớp dữ liệu} & \textbf{Xuất xứ và mốc chuyển đổi} & \textbf{Điều có thể đối chiếu}\\\midrule\endfirsthead
+\multicolumn{3}{@{}l@{}}{\small Bảng~\ref{tab:research-design-lifecycle} (tiếp theo)}\\
+\toprule
+\textbf{Lớp dữ liệu} & \textbf{Xuất xứ và mốc chuyển đổi} & \textbf{Điều có thể đối chiếu}\\\midrule\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+Nguồn đã nhập & Thư và PDF kèm theo đến từ Gmail; PDF tải lên đến từ người dùng. Ứng dụng giữ bản nhập và văn bản trích xuất theo phạm vi dự án. & PDF gốc là căn cứ đối chiếu trình bày; văn bản trích xuất hỗ trợ tìm đoạn nhưng không bảo đảm phản ánh đủ bố cục, bảng hay ảnh của nguồn.\\
+Dữ liệu dẫn xuất & Tóm tắt, mức ưu tiên, phương án và tổng quan ngày được suy ra từ nguồn hoặc kết quả đã lưu. Tổng quan được dựng lại từ các bản ghi thư phù hợp. & Một mục bị lược khỏi tổng quan không chứng minh nguồn không tồn tại. Mốc lịch được trích xuất không phải lịch đã xác nhận.\\
+Trạng thái quyết định & Nháp thư hoặc lịch được chuẩn bị từ yêu cầu và nguồn; khi có duyệt, nội dung được kiểm lại theo đối tượng và luồng tương ứng. & Có thể phân biệt ý định, nháp có thể sửa và nội dung đã đưa vào lượt thực thi. Không dùng riêng văn bản hội thoại làm biên nhận.\\
+Kết quả bên ngoài & Gmail hoặc Google Calendar ghi nhận tác động; bản ghi cục bộ giữ định danh và trạng thái sau khi thực thi hoặc đối soát. & Dữ liệu đã quan sát xác nhận ở thời điểm kiểm tra. Nó không chứng minh thư đã được đọc hoặc lịch không bị sửa về sau.\\
+\end{longtable}
+\endgroup
+
+\paragraph{Cùng một nhãn thời gian, khác tập quan sát.}
+Tổng quan ngày của dự án chọn các thư đã phân tích thành công theo mốc \texttt{processed\_at} trong khoảng ngày Việt Nam. Ở đường nhập Gmail, mốc này mặc định được gán khi tạo bản ghi, không phải lúc phân tích thành công hay giờ nhận thư ở Gmail. Vì vậy, một thư đến hôm trước nhưng được nhập hôm sau có thể góp vào tổng quan hôm sau; thư nhập sát cuối ngày nhưng chỉ phân tích xong sau khi đổi ngày có thể nằm ngoài tổng quan của ngày mới. Mặt khác, bản tổng hợp thư theo ngày dùng cho đường xuất PDF lọc khác: ngày yêu cầu có thể khớp ngày nhận hoặc ngày của mốc lưu. Chênh lệch giữa hai tổng hợp không tự nó là mất dữ liệu. Muốn giải thích chênh lệch phải xét ngày theo định nghĩa của từng sản phẩm và tập bản ghi đủ điều kiện. Cơ chế thay tệp tổng quan từ một tệp tạm tránh dùng nội dung đang ghi dở, nhưng không biến tệp dẫn xuất thành một sổ cái đồng bộ nguyên tử với CSDL.
+
+\paragraph{Giữ bản sao gốc và giữ quyền truy nguyên là hai việc khác nhau.}
+Văn bản trích từ PDF có thể còn trong CSDL dù tệp gốc không còn trên đĩa. Ngược lại, tệp vẫn có thể mở được nhưng trích dẫn không đủ định danh để giao diện chọn duy nhất đúng bản PDF. Với hai PDF trùng tên trong cùng dự án, cùng có trang đang xét, giao diện không chọn đại một bản chỉ vì số trang hợp lệ. Trường hợp này phân biệt ba tính chất: byte gốc còn tồn tại, đoạn trích thực sự xuất hiện trong dữ liệu suy luận, và người đọc có thể biết chính xác bản nào chứa đoạn đó. Lưu thêm văn bản hoặc chia đoạn có ích khi PDF gốc không tiện đọc; giữ kết quả trích xuất mà không đối chiếu bản gốc lại có thể che lỗi đọc bảng hoặc mất ngữ cảnh~\cite{pymupdf}. Do đó, ngay cả một câu trích nguyên văn từ bộ đọc cũng chưa thay được kiểm tra ý nghĩa trên trang gốc.
+
+\paragraph{Phạm vi kết thúc vòng đời.}
+Xóa dự án là xóa dữ liệu nghiệp vụ cục bộ, không phải thu hồi thư đã gửi hoặc xóa sự kiện Google. Dịch vụ đánh dấu dự án không còn hoạt động, chuyển các tệp thuộc danh sách dọn dẹp sang vùng tạm, rồi xóa các bản ghi. Nếu lỗi trong giai đoạn giao dịch, mã cố đưa tệp về vị trí cũ; nếu dọn vùng tạm lỗi sau khi giao dịch đã thành công thì không thể khôi phục hàng CSDL bằng cách đưa tệp về. Bản PDF tổng hợp được xuất ra thư mục dùng chung và không ghi thành bản ghi tài liệu; mã dọn dự án không liệt kê riêng các bản xuất này. Vì vậy không thể coi việc xóa dự án là bảo đảm loại bỏ mọi bản sao dẫn xuất, càng không phải bằng chứng xóa dữ liệu ở Google hoặc nhà cung cấp mô hình. API hiện hành không hỗ trợ khôi phục dự án đã xóa; các khẳng định khôi phục còn có trong một số phép thử cũ không phải đặc tả của luồng này.
+
+\subsubsection{Nhất quán cục bộ và đối soát liên hệ thống}
+
+\paragraph{Cạnh tranh ghi cục bộ.}
+Ràng buộc quan hệ và khóa duy nhất có tác dụng tại thời điểm ghi vào SQLite~\cite{sqlite}, còn kiểm tra phiên bản bảo vệ lựa chọn người dùng qua khoảng thời gian ngoài giao dịch, chẳng hạn lúc suy luận. Với phương án, giữ giao dịch mở trong thời gian đợi mô hình không làm phương án đúng hơn và có thể kéo dài tranh chấp tài nguyên. Mã kết thúc giao dịch đọc trước khi gọi mô hình, rồi chỉ ghi kết quả kèm lịch sử ràng buộc nếu tài nguyên vẫn ở phiên bản đã đọc. Hai cửa sổ có thể cùng tốn chi phí suy luận, nhưng kết quả đến sau không được trộn vào lịch sử mới hơn. Ví dụ kiểm chứng là hai yêu cầu cùng đọc bản cũ, lần thứ nhất đổi ràng buộc trong khi lần thứ hai còn chờ mô hình: điều cần đối chiếu không chỉ là việc lần thứ hai bị từ chối, mà còn là phương án và lịch sử cuối cùng cùng thuộc một lần cập nhật. Cập nhật có điều kiện của tín hiệu đồng bộ thư giải quyết một vấn đề khác: một lượt xong không được xóa dấu hiệu có việc \emph{mới}, dù chính lượt đó không có lỗi lưu (Mục~\ref{subsec:ingest-routing}).
+
+\paragraph{Khoảng trống giữa đã ghi và đã biết.}
+Một xác nhận cục bộ không khóa được Gmail hay Calendar. Lưu dấu vết lượt thao tác trước khi gọi bên ngoài tạo căn cứ đối soát khi mất mạng, nhưng vẫn có khoảng trống giữa lúc Google thực hiện và lúc backend ghi nhận. Điểm khác nhau là định danh thư được dùng để \emph{tìm} lại bản gửi; nó không tự làm lời gọi gửi trở thành thao tác an toàn khi lặp~\cite{gmail}. Định danh sự kiện lại dùng được để truy xuất đúng đối tượng trên lịch và so với nội dung đã duyệt~\cite{calendar}. Khi Calendar vẫn trả cùng ID sau khi người dùng sửa giờ trên Google, sự tồn tại của ID chỉ chứng minh đó là cùng đối tượng, không chứng minh thời gian hiện tại còn khớp. Phản hồi đối soát phân biệt ``tìm thấy và khớp'' với ``đã thay đổi'' ngay cả khi bản ghi cục bộ từng được xác nhận. Hai quan sát này lý giải vì sao không có một quy tắc thử lại chung cho mọi tác động, cũng không có bảo đảm thực thi đúng một lần trên nhiều hệ thống.
+
+\paragraph{Quan sát trên màn hình không phải điểm commit.}
+Luồng chat phát tín hiệu tiến độ trước khi hoàn tất lưu; bản ghi hai tin nhắn và thay đổi nháp của lượt hợp lệ được ghi cùng giao dịch, còn sự kiện kết thúc luồng được gửi sau đó. Mất kết nối ngay sau commit có thể khiến trình duyệt không thấy tín hiệu kết thúc dù lịch sử đã có kết quả. Mất kết nối sớm hơn có thể để lại chỉ một thông báo tiến độ chưa có kết quả bền. Ví dụ kiểm chứng là tách hai điểm ngắt này và đối chiếu lịch sử cùng nháp sau đó, thay vì kết luận từ dòng cuối trên màn hình. Đọc nguồn cho phép xác định các điểm quan sát như vậy và xây dựng tiêu chí phân biệt lỗi; nó chưa thay cho kiểm thử với mạng thật, đo độ trễ hay đánh giá độ trung thực của mô hình.

@@ -1,0 +1,19 @@
+% Cách trình bày dùng chung khi in hướng dẫn riêng hoặc ghép vào báo cáo.
+\newcommand{\DeskGuideImage}[3]{%
+  \begin{figure}[htbp]\centering
+  \includegraphics[width=.93\linewidth,height=.42\textheight,keepaspectratio]{../report/assets/screens/#1.png}%
+  \caption{#2}\label{#3}%
+  \end{figure}%
+}
+\newcommand{\DeskRepositoryTree}{%
+  \input{../dev_docs/pages/repository.tex}%
+}
+\newcommand{\DeskDeveloperAppendices}{%
+  \clearpage
+  \subsection{Danh sách tuyến HTTP}\label{app:endpoints}%
+  \input{../dev_docs/pages/endpoints.tex}%
+  \subsection{Danh mục biến môi trường}\label{app:environment}%
+  \input{../dev_docs/pages/environment.tex}%
+  \subsection{Danh mục ca kiểm thử}\label{app:testcatalog}%
+  \input{../dev_docs/pages/testcatalog.tex}%
+}

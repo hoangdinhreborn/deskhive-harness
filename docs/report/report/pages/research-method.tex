@@ -1,0 +1,31 @@
+\subsection{Mục tiêu và câu hỏi nghiên cứu}\label{sec:research-questions}
+Một câu trả lời đúng về mặt văn bản chưa đủ để một hệ thống điều phối được công việc. Ví dụ, trợ lý có thể nhận đúng ngày nghiệm thu nhưng đưa vào thư một người nhận chưa được chỉ định, hoặc báo đã đặt lịch trong khi hệ thống mới có bản nháp. Hai lỗi này có hậu quả khác nhau: lỗi thứ nhất liên quan phạm vi dữ liệu và sự cho phép, lỗi thứ hai liên quan trạng thái của thao tác ghi. Đồ án khảo sát cách kết hợp truy xuất thông tin, sinh nội dung và kiểm soát tác động trong cùng không gian dự án, thay vì tối ưu riêng từng câu trả lời.
+
+\begin{enumerate}
+\item \textbf{Một kết luận được nối về nguồn như thế nào?} Với thư và PDF, cần phân biệt thông tin trích nguyên văn, kết luận rút ra và phần chưa đủ căn cứ. Chỉ số trang có ích khi người đọc mở lại được đúng tài liệu; một trường trích dẫn đúng cú pháp chưa bảo đảm rằng đoạn trích chứng minh toàn bộ nhận định.
+\item \textbf{Khi nào đề xuất trở thành hành động?} Hệ thống cần phân biệt yêu cầu trong hội thoại, bản nháp đã lưu, thao tác đã được người dùng xác nhận và kết quả kiểm chứng từ dịch vụ ngoài. Câu trả lời mô hình không được thay thế một trong các trạng thái đó.
+\item \textbf{Kết quả nào còn dùng được khi môi trường thay đổi hoặc lỗi?} Việc dùng tài khoản thử, dữ liệu giả và phản hồi kiểm soát được giúp cô lập nguyên nhân, nhưng không đo được độ ổn định của Google hay chất lượng mô hình trên tài liệu thực. Phép kiểm tra cần chỉ rõ biên nào được mô phỏng và biên nào thực sự được gọi.
+\end{enumerate}
+
+\subsection{Phạm vi bài toán và đơn vị phân tích}
+DeskHive hướng đến một bản cài có chủ máy và tài khoản Google được kết nối, quản lý nhiều dự án. Một dự án, một phiên hội thoại và một tài nguyên là ba đơn vị khác nhau. Dự án xác định phạm vi truy cập tài nguyên; phiên lưu ngữ cảnh hội thoại; thư hoặc PDF cung cấp thông tin để phân tích. Thành viên dự án là dữ liệu liên hệ có thể dùng để soạn thư, không phải tài khoản được cấp quyền đăng nhập. Tách ba đơn vị này ngăn cách hiểu sai rằng một danh sách người nhận đồng thời là danh sách kiểm soát quyền truy cập.
+
+Đối tượng nghiên cứu là cơ chế hiện thực của phần mềm: dữ liệu được lấy từ đâu, kiểm tra ở lớp nào, khi nào trạng thái thay đổi và người đọc có thể dựa vào dấu hiệu nào. Không đặt mục tiêu chứng minh mọi mô hình hỗ trợ đều có chất lượng như nhau, không đánh giá năng suất của nhân viên và không triển khai công khai cho nhiều người dùng. Đồ án cũng không gọi phản hồi trôi chảy là một phép đo độ trung thực. Các quan sát có giá trị trong phạm vi thiết kế, môi trường và dữ liệu được mô tả.
+
+\subsection{Phương pháp phân tích và cách diễn giải kết quả}\label{sec:research-method}
+Bảng~\ref{tab:research-method} phân biệt bốn loại bằng chứng được dùng. Một tính năng có thể được xác nhận ở một lớp mà chưa được xác nhận ở lớp khác. Chẳng hạn, việc giao diện dựng được thẻ cảnh báo trùng lịch không cho biết quyền Google đã đủ; việc một phép thử thất bại cũng chưa cho biết nó dừng lúc dựng dữ liệu hay sau khi đã vào nhánh nghiệp vụ.
+
+\begin{table}[htbp]\centering\small
+\caption{Phạm vi kết luận của từng loại bằng chứng}\label{tab:research-method}
+\ReportTableWidth{3}
+\begin{tabular}{@{}P{.22}P{.39}P{.39}@{}}
+\toprule
+\textbf{Cách khảo sát} & \textbf{Điều có thể xác nhận} & \textbf{Điều không suy ra được}\\\midrule
+Đọc hiện thực & Điều kiện lọc theo dự án, lược đồ trạng thái, thứ tự các phép ghi và giá trị mặc định trong cấu hình. & Tỷ lệ đúng, độ trễ ngoài thực tế hoặc dữ liệu hợp lệ ở mọi bản cài.\\
+Quan sát giao diện & Cách thẻ, nút và thông báo thể hiện trạng thái khi nhận dữ liệu theo hợp đồng. & Dịch vụ ngoài đã chấp nhận hoặc dữ liệu mẫu do mô hình thực sinh ra.\\
+Chạy bộ kiểm thử & Kết quả thực thi trong môi trường được ghi nhận; trường hợp đi qua và vị trí mà phép kiểm tra dừng. & Khả năng tổng quát sang toàn bộ mô hình hay tài khoản Google.\\
+Kịch bản nghiệm thu đề xuất & Điều kiện cần dựng, thông tin cần đo, trạng thái và bằng chứng phải đối chiếu. & Số liệu chất lượng trước khi chạy và ghi kết quả.\\\bottomrule
+\end{tabular}
+\end{table}
+
+Việc phân tích đặt trọng tâm vào điểm chuyển trạng thái. Ở mỗi điểm, cần xác định ai khởi tạo, đối tượng nào có thể thay đổi, khóa nào hạn chế ghi trùng và trạng thái nào được trả về nếu lỗi. Đối với nội dung do mô hình sinh, cần kiểm tra hai lớp: cấu trúc hợp lệ và nội dung có căn cứ. Lớp thứ nhất có thể dùng lược đồ và phép thử xác định; lớp thứ hai cần đối chiếu thủ công hoặc trên dữ liệu có nhãn, chưa được thay thế bằng ảnh giao diện. Mục~\ref{sec:retest} ghi riêng kết quả thực thi; phần đánh giá tiếp theo phân biệt kết quả đó với đề xuất nghiệm thu.

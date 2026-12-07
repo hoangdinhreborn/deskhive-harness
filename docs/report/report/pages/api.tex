@@ -1,0 +1,121 @@
+% Phần tiếp nối mục 2; cần longtable, tikz và hyperref trong lời dẫn.
+\subsection{Điểm vào và vòng đời của backend}
+\label{sec:dh-api}
+Một yêu cầu ``đồng bộ thư'' không kết thúc khi máy chủ trả mã 202. Tại thời điểm đó backend mới tiếp nhận việc; để biết những thư nào đã được lưu hoặc gặp lỗi, giao diện phải đọc tiến độ. Ngược lại, khi API lịch trả một sự kiện đã xác nhận, dịch vụ đã đọc lại sự kiện từ Google để so với nội dung người dùng duyệt. Hai trường hợp minh họa vì sao Bảng~\ref{tab:dh-api-groups} phân biệt chức năng của từng nhóm thay vì xem mọi phản hồi HTTP thành công như bằng chứng hoàn thành công việc.
+
+\begingroup\small
+\ReportTableWidth{3}
+\begin{longtable}[l]{@{}P{0.25}N{0.105}P{0.645}@{}}
+\caption{Các nhóm API và phạm vi thao tác}\label{tab:dh-api-groups}\\
+\toprule
+\textbf{Nhóm} & \textbf{Số} & \textbf{Phạm vi}\\\midrule\endfirsthead
+\multicolumn{3}{@{}l@{}}{\small Bảng~\ref{tab:dh-api-groups} (tiếp theo)}\\
+\toprule
+\textbf{Nhóm} & \textbf{Số} & \textbf{Phạm vi}\\\midrule\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+Ứng dụng chính & 3 & Hồ sơ chủ máy, trang gốc kiêm callback và kiểm tra tiến trình.\\
+Xác thực Google & 3 & Khởi tạo OAuth, nhận callback và đọc trạng thái kết nối.\\
+Dự án & 7 & Cấu hình nhãn, thành viên, tài nguyên tổng hợp và xóa dự án.\\
+Thư điện tử & 29 & Đọc nhãn, nhập và phân tích thư; soạn, gửi, đối soát, xuất báo cáo ngày.\\
+Hộp thư đến & 8 & Theo dõi một hộp thư, thông báo mới, xem trước và chuyển nhãn.\\
+Tài liệu & 4 & Nhận PDF hoặc văn bản, lưu bản tóm tắt, đọc danh sách và mở PDF gốc.\\
+Hội thoại & 11 & Phiên chat, tin nhắn, trả lời đồng bộ hoặc theo luồng và duyệt nháp thư.\\
+Phương án & 3 & Phân biệt đề xuất độc lập với tinh chỉnh phương án gắn tài nguyên.\\
+Lịch & 15 & Trích nháp, chỉnh sửa, kiểm tra giao nhau, duyệt, đối soát, hoàn tác và xuất ICS.\\
+Tác vụ & 4 & Lọc theo trạng thái, nguồn, thời gian; tạo, sửa và xóa.\\
+Phản hồi & 5 & Thu thập theo dự án; thống kê, xuất tập ưu tiên và chẩn đoán.\\
+Cấu hình mô hình & 6 & Quản lý nhà cung cấp, khóa, lựa chọn chính/dự phòng và dò danh mục.\\
+\textbf{Tổng} & \textbf{98} & 95 tuyến thuộc 11 bộ định tuyến; 3 tuyến còn lại do ứng dụng khai báo trực tiếp.\\
+\end{longtable}
+\endgroup
+
+Số đếm gồm cả bí danh và các tuyến tương thích trả 410, không gồm tài liệu tự sinh hay thư mục tĩnh. Một tuyến tương thích được tính là một phần của giao diện HTTP, nhưng không đồng nghĩa nó còn hỗ trợ thao tác ghi. Chẳng hạn, trích lịch ở tuyến tương thích chỉ tạo nháp; không thể suy ra tác động bằng cách dịch tên đường dẫn.
+
+\begin{enumerate}
+\item \textbf{Trước khi nhận yêu cầu.} FastAPI gọi \texttt{init\_db}: tạo bảng còn thiếu, bổ sung cột và chỉ mục rồi điền dữ liệu tương thích. Nếu gặp thư có trạng thái đang phân tích từ lần chạy trước, backend đánh dấu lỗi để người dùng quyết định thử lại, không tự gọi mô hình lần nữa. Cuối bước này, nháp lịch cũ hợp lệ được nhập nếu chưa có bản tương ứng.
+\item \textbf{Trong một yêu cầu.} Router kiểm tra dữ liệu theo hợp đồng của tuyến; các thao tác cần DB nhận một phiên SQLAlchemy và đóng phiên trong khối \texttt{finally}. Với tài nguyên theo dự án, dịch vụ kiểm tra dự án còn hoạt động và lọc theo mã dự án trước khi đọc hoặc ghi. Nếu bỏ qua mã ở tuyến dùng \texttt{project\_scope}, phạm vi rơi về dự án tương thích \texttt{legacy}, không phải tất cả dự án. Các tuyến cấu hình máy, hộp thư theo tài khoản và truy vấn lịch có cờ liên dự án không theo cùng quy tắc.
+\item \textbf{Trong khi chạy nền.} Nếu bật bộ thăm dò, ba việc được lên lịch riêng: kiểm tra dự án đến kỳ đồng bộ, phát hiện thư trong Inbox và phân loại bằng AI cục bộ. Thao tác tay và bộ thăm dò dự án dùng chung một hàng đợi; việc đang chờ hoặc đang chạy của cùng dự án không bị nhân đôi. Khi kết thúc, worker chỉ xóa tín hiệu đồng bộ có đúng dấu thời gian đã đọc. Nhờ vậy tín hiệu mới phát sinh trong lúc xử lý còn hiệu lực.
+\item \textbf{Khi có tác động ra ngoài.} Tạo nháp lịch chưa liên hệ Google để tạo sự kiện. Lúc duyệt, dịch vụ kiểm tra phiên bản, giờ và xung đột; lưu bản ghi chờ cùng định danh ổn định trước khi tạo rồi đọc lại sự kiện. Gửi thư đã duyệt cũng có nhật ký riêng: nếu chưa xác định được kết quả, phải đối soát trước khi kết luận hoặc thử lại. Trái lại, lỗi trích nháp lịch sau khi đã lưu PDF chỉ tạo cảnh báo, không làm mất tài liệu.
+\item \textbf{Khi dừng.} Sau khi thoát khỏi phần phục vụ của \texttt{lifespan}, ứng dụng yêu cầu dừng bộ thăm dò mà không chờ mọi việc nền kết thúc. Hàng đợi và tiến độ công việc nằm trong RAM; thư, nháp và nhật ký gửi đã commit nằm trong DB. Vì vậy việc mất mã tiến độ sau khởi động lại không chứng minh thư nguồn đã mất.
+\end{enumerate}
+
+\subsection{Lược đồ quan hệ và giới hạn nhất quán}
+\label{sec:dh-api-data}
+Hình~\ref{fig:dh-er} cho thấy ba gốc sở hữu khác nhau: dự án, hộp thư và nhà cung cấp mô hình. Mũi tên đi từ bảng giữ khóa ngoại đến bảng được tham chiếu; dấu hỏi sau tên cột biểu thị khóa ngoại cho phép \texttt{NULL}. Nhiều tên trong một ô là các bảng có cùng quan hệ, không phải một bảng ghép. Hai khóa ngoại giữa nháp và sự kiện phục vụ hai câu hỏi khác nhau: ``sự kiện xuất phát từ nháp nào?'' và ``nháp đã xác nhận sự kiện nào?''; không khóa nào trong hai khóa đó được khai báo duy nhất.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1cm,y=1cm,box/.style={draw,rounded corners=2pt,align=center,inner sep=4pt,font=\small},key/.style={font=\scriptsize,fill=white,inner sep=1pt},edge/.style={->,semithick}]
+\node[box] (p) at (0,0) {Dự án};
+\node[box] (a) at (-4,-1.5) {Thành viên;\\thư đã gửi};
+\node[box] (b) at (0,-1.5) {Tài liệu; thư đã nhập;\\phương án; tác vụ; phản hồi};
+\node[box] (c) at (4,-1.5) {Phiên chat};
+\draw[edge] (a) -- node[key,above,sloped]{project\_id} (p);
+\draw[edge] (b) -- node[key,right]{project\_id?} (p);
+\draw[edge] (c) -- node[key,above,sloped]{project\_id?} (p);
+\node[box] (ev) at (-4,-3.35) {Sự kiện};
+\node[box] (dr) at (0,-3.35) {Nháp lịch};
+\node[box] (cm) at (4,-3.35) {Tin nhắn};
+\draw[edge] (ev.west) -- (-5.9,-3.35) -- (-5.9,.6) -| (p.north west);
+\node[key] at (-4.1,.6) {project\_id?};
+\draw[edge] (dr.south) -- (0,-4.05) -- (6.1,-4.05) -- (6.1,.96) -| (p.north east);
+\node[key] at (3.3,.96) {project\_id};
+\draw[edge] (ev.east) to[bend left=13] node[key,above]{draft\_id?} (dr.west);
+\draw[edge] (dr.west) to[bend left=13] node[key,below]{approved\_event\_id?} (ev.east);
+\draw[edge] (dr.north east) -- node[key,above,sloped]{session\_id?} (c.south west);
+\draw[edge] (cm) -- node[key,right]{session\_id} (c);
+\node[box] (notice) at (-4,-5.0) {Thông báo Inbox};
+\node[box] (mailbox) at (0,-5.0) {Hộp thư};
+\draw[edge] (notice) -- node[key,above]{account\_key} (mailbox);
+\node[box] (secret) at (-4,-6.05) {Khóa bí mật};
+\node[box] (provider) at (0,-6.05) {Nhà cung cấp};
+\draw[edge] (secret) -- node[key,above]{provider\_id} (provider);
+\node[box] at (4.0,-5.55) {Không có FK:\\lựa chọn mô hình;\\luật thư mục cũ};
+\end{tikzpicture}
+\caption{Quan hệ khóa ngoại khai báo trong mô hình ORM của DeskHive}\label{fig:dh-er}
+\end{figure}
+
+Bảng~\ref{tab:dh-db-tables} dùng tên vật lý để tra cứu cả 18 bảng. PK là khóa chính; FK là khóa ngoại; U là ràng buộc hoặc chỉ mục duy nhất. Trừ khi ghi khác, PK là cột \texttt{id}. Một trường JSON có chứa mã tài nguyên không tự tạo FK. Điều này đặc biệt quan trọng khi lần theo phương án đã chọn: phải đọc JSON của đúng nguồn, không nối tùy ý với bảng đề xuất độc lập.
+
+\begingroup\small
+\ReportTableWidth{3}
+\begin{longtable}[l]{@{}P{0.26}P{0.31}P{0.43}@{}}
+\caption{Bảng vật lý, ý nghĩa và ràng buộc đáng chú ý}\label{tab:dh-db-tables}\\
+\toprule
+\textbf{Bảng} & \textbf{Dữ liệu} & \textbf{Khóa và ràng buộc}\\\midrule\endfirsthead
+\multicolumn{3}{@{}l@{}}{\small Bảng~\ref{tab:dh-db-tables} (tiếp theo)}\\
+\toprule
+\textbf{Bảng} & \textbf{Dữ liệu} & \textbf{Khóa và ràng buộc}\\\midrule\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+\nolinkurl{projects} & Cấu hình dự án, nhãn, mốc yêu cầu đồng bộ. & PK id; U riêng trên từng cột \nolinkurl{mail_label_id}, \nolinkurl{mail_label_name}, \nolinkurl{mail_label_key}; cả ba cho phép NULL.\\
+\nolinkurl{project_members} & Địa chỉ và vai trò trong dự án. & FK dự án bắt buộc; U trên cặp (dự án, email).\\
+\nolinkurl{documents} & Đường dẫn PDF, trang, đoạn, tóm tắt, phương án. & FK dự án tùy chọn; phiên bản phương án khởi đầu 0.\\
+\nolinkurl{emails_processed} & Thư nguồn, trạng thái phân tích, tệp và phương án. & PK id nội bộ; FK dự án tùy chọn; U trên bộ (dự án, nguồn, \nolinkurl{provider_message_id}); phiên bản phương án từ 0.\\
+\nolinkurl{inbox_mailboxes} & Cờ theo dõi, phân loại và mốc lịch sử Gmail. & PK \nolinkurl{account_key}; không thuộc một dự án cụ thể.\\
+\nolinkurl{inbox_notifications} & Thư phát hiện, trạng thái chuyển nhãn, thời điểm xem. & PK id tự tăng; FK hộp thư bắt buộc; U trên (tài khoản, mã thư). Mã dự án không là FK.\\
+\nolinkurl{email_folder_rules} & Luật theo từ khóa/người gửi của cơ chế cũ. & U trên \nolinkurl{folder_name}; không có FK. Bảng còn tồn tại dù API cũ trả 410.\\
+\nolinkurl{sent_mails} & Bản gửi, hàm băm yêu cầu, định danh và kết quả Gmail. & FK dự án bắt buộc; U trên \nolinkurl{rfc_message_id}, không phải trên \nolinkurl{request_hash}. Mã nguồn/phương án không là FK.\\
+\nolinkurl{calendar_drafts} & JSON của nháp, nguồn, phiên bản, sự kiện đã duyệt. & FK dự án bắt buộc; FK phiên và sự kiện đã duyệt tùy chọn; phiên bản nháp từ 1.\\
+\nolinkurl{calendar_events} & Khoảng giờ, thông số lặp, trạng thái và định danh Google. & FK dự án và nháp tùy chọn; chỉ mục U trên \nolinkurl{stable_hash}. Mã tài nguyên không là FK.\\
+\nolinkurl{solutions} & Vấn đề, nguyên nhân và bản đề xuất độc lập. & FK dự án tùy chọn; không phải bảng con của tài liệu.\\
+\nolinkurl{tasks} & Tác vụ, hạn, ưu tiên và trạng thái. & FK dự án tùy chọn; tham chiếu nguồn là chuỗi.\\
+\nolinkurl{rl_feedbacks} & Đầu vào, đáp án, bản sửa và điểm. & FK dự án tùy chọn; việc cho phép thu thập do ứng dụng kiểm tra.\\
+\nolinkurl{chat_sessions} & Tiêu đề và thời điểm cập nhật phiên. & FK dự án tùy chọn.\\
+\nolinkurl{chat_messages} & Vai trò, nội dung, công cụ và metadata. & FK phiên bắt buộc; xóa phiên kéo theo tin nhắn.\\
+\nolinkurl{llm_providers} & Danh mục model và cấu hình dạng JSON. & PK id nhà cung cấp; không có bảng vật lý riêng cho model.\\
+\nolinkurl{llm_provider_secrets} & Khóa nhà cung cấp đã mã hóa. & PK đồng thời là FK \nolinkurl{provider_id}; mỗi nhà cung cấp có tối đa một dòng, xóa theo nhà cung cấp.\\
+\nolinkurl{llm_runtime} & Model chính và model dự phòng đang chọn. & PK số nguyên; dịch vụ dùng id=1. Hai mã model tra trong catalog JSON, không phải FK.\\
+\end{longtable}
+\endgroup
+
+\paragraph{Quy tắc ghi và nâng cấp dữ liệu.}
+Khi hai cửa sổ cùng sửa nháp lịch phiên bản 1, yêu cầu hợp lệ đầu tiên tăng phiên bản lên 2. Yêu cầu còn lại không còn khớp điều kiện cập nhật nên nhận 409, thay vì ghi đè. Với phương án, chi phí suy luận có thể đáng kể: dịch vụ kết thúc giao dịch đọc trước khi gọi mô hình và kiểm tra lại phiên bản ngay ở câu cập nhật. Tăng phiên bản bảo vệ dữ liệu cục bộ; nó không bảo đảm Google đã thực hiện thao tác. Lịch vì vậy còn dùng hàm băm theo dự án, tiêu đề chuẩn hóa và thời điểm bắt đầu để ngăn tạo trùng, rồi so sánh nội dung đã duyệt với sự kiện đọc về.
+
+Khởi tạo DB là một phép nâng cấp bổ sung ngay trong tiến trình ứng dụng, không phải chuỗi bản di trú có số phiên bản và lệnh hạ cấp. Bảy bảng lịch sử được thêm mã dự án khi cần; chỉ những dòng thiếu mã mới chuyển vào dự án \texttt{legacy}. Trên SQLite, trigger chặn ghi thêm vào dự án đang xóa và bảo vệ vòng đời tin chat trên các bảng cũ thiếu ràng buộc. Khi xóa dự án, dịch vụ tháo hai FK chéo của lịch trước khi xóa hai phía; dọn tệp trên đĩa là bước riêng sau giao dịch DB.
+
+\paragraph{Giới hạn khi diễn giải API.}
+Các khoảng 30--720 phút cho đồng bộ thư, tối đa 30 luật Inbox mỗi dự án và mặc định 50~MiB cho PDF tải lên là kiểm tra cấu hình/đầu vào, không phải sức tải đã đo. Một chủ máy có thể xem nhiều dự án; bộ lọc dự án và OAuth Google không thay thế cơ chế phân quyền nhiều người dùng. Các khóa và hàng đợi trong một tiến trình không phải cơ chế điều phối nhiều máy. Tương tự, API xuất tập DPO có ghi dữ liệu, nhưng đường cong mất mát được tính bằng công thức mô phỏng; API mang tên nạp lại mô hình chỉ hỏi trạng thái Ollama và ước lượng VRAM. Không dùng hai kết quả này làm bằng chứng huấn luyện hoặc đo bộ nhớ.
+
+\paragraph{Ranh giới giữa quy trình giao diện và hợp đồng HTTP.}
+Bước duyệt gửi thuộc luồng nháp chat và nháp trả lời theo phương án. Tuyến gửi Gmail trực tiếp nhận nội dung từ bên gọi mà không yêu cầu mã nháp. Vì vậy, kết luận ``giao diện có bước duyệt'' không tương đương với ``mọi tuyến gửi đều kiểm tra mã nháp''. Đây là một lý do để đánh giá quyền truy cập API riêng với thiết kế tương tác của trình duyệt.

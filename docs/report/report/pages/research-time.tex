@@ -1,0 +1,37 @@
+% Nguồn: backend/app/schemas/calendar.py:34–115; backend/app/services/calendar_workflow.py:159–288,292–465; backend/app/integrations/google_calendar.py:276–302,364–381; frontend/src/lib/useCalendarReminders.ts.
+\subsection{Mô hình thời gian, xung đột và thông báo}\label{sec:time-model}
+Từ cùng một đoạn văn có thể rút ra ba mốc khác vai trò: ngày nộp hồ sơ, thời điểm bắt đầu họp và khoảng thời gian phải nhắc trước. Nếu quy tất cả về một trường ngày, phần mềm có thể đặt nhắc lúc nộp hồ sơ thay vì lúc họp, hoặc lấy một thời hạn chưa có giờ làm giờ bắt đầu. Nháp phân biệt ngày sự kiện và giờ bắt đầu/kết thúc với hạn chót và cấu hình nhắc. Sự tách biệt này giữ giá trị điều phối của cả hai thông tin: một cuộc họp có thời lượng, còn hạn chót là điều kiện của công việc và không tự trở thành cuộc hẹn độc lập.
+
+\subsubsection{Từ biểu đạt tự nhiên đến khoảng lịch xác định}
+Lược đồ cho phép giờ trống ở bản nháp. Đây là lựa chọn biểu diễn thông tin thiếu, không phải cho phép phát sinh lịch thiếu đầu mút. Trước khi xác nhận, hàm định khoảng yêu cầu tên và ngày. Sự kiện có giờ cần đủ giờ bắt đầu, giờ kết thúc và cả hai thuộc ngày đã chọn; nếu giờ cuối không sau giờ đầu, yêu cầu bị từ chối. Vì vậy nháp ghi 23:30--01:00 không được ngầm dịch đầu mút thứ hai sang hôm sau. Trường hợp họp qua đêm cần một biểu diễn khác nếu muốn hỗ trợ, thay vì sửa lỏng điều kiện kiểm tra giờ.
+
+Sự kiện cả ngày lấy đầu ngày và đầu ngày kế tiếp theo múi giờ Việt Nam. Khi giao tiếp Google Calendar, adapter ghi cặp ngày thay vì hai giờ giả. Với sự kiện có giờ, adapter gửi các mốc có độ lệch múi giờ, đồng thời chỉ định \texttt{Asia/Ho\_Chi\_Minh}. Hạn chót có giờ cũng phải có múi giờ để quy đổi; khác với giờ sự kiện, hạn chót vẫn được giữ riêng. Bảng~\ref{tab:research-time} dùng dữ liệu giả để cho thấy sự khác nhau. Đây là kết quả suy ra từ điều kiện trong mã, không phải bảng đầu ra đo từ một lần chạy mô hình.
+
+\begin{table}[htbp]\centering\small
+\caption{Các trường hợp biên khi chuyển nháp sang khoảng lịch}\label{tab:research-time}
+\ReportTableWidth{3}
+\begin{tabular}{@{}P{.28}P{.36}P{.36}@{}}
+\toprule
+\textbf{Nháp minh họa} & \textbf{Biểu diễn hoặc điều kiện} & \textbf{Hệ quả nghiệp vụ}\\\midrule
+Họp ngày 7/12, từ 09:00 đến 10:00 & Hai đầu mút thuộc cùng ngày, theo múi giờ Việt Nam. & Có khoảng hợp lệ để tra trùng; vẫn cần bước duyệt.\\
+Họp ngày 7/12, chỉ có 09:00 & Nháp có thể giữ trống giờ cuối. & Chưa đủ thông tin để kiểm tra và tạo sự kiện có giờ.\\
+Nghiệm thu cả ngày 7/12 & Khoảng từ đầu 7/12 đến đầu 8/12, đầu mút cuối không tính. & Gửi lên Google dưới dạng ngày, không tự chọn một giờ họp.\\
+Họp 23:30--01:00 trên cùng ngày & Giờ kết thúc không sau giờ bắt đầu nếu ghép cùng ngày. & Không suy đoán lịch qua nửa đêm.\\
+Nộp hồ sơ trước 7/12, không có ngày họp & Có hạn chót nhưng thiếu ngày diễn ra. & Không thể duyệt sự kiện chỉ dựa trên hạn chót.\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Kiểm tra trùng là phép kiểm tra giao khoảng}
+Với khoảng dự kiến $[s,e)$ và khoảng đang bận $[a,b)$, điều kiện trong backend là $a<e$ và $b>s$. Hai so sánh nghiêm ngặt cho phép cuộc họp 09:00--10:00 đứng cạnh cuộc họp 10:00--11:00; cuộc họp 09:50--10:10 lại giao với cả hai. Không có biên đệm cho thời gian di chuyển. Đây là một quy tắc về giao khoảng, không phải thuật toán xếp lịch tự động hay bài toán tìm giờ rảnh của mọi người tham dự.
+
+Trong khoảng cần kiểm tra, Calendar trả các lần diễn ra riêng của sự kiện lặp trên lịch chính. Backend bỏ sự kiện đánh dấu không chiếm giờ, có thể loại chính sự kiện đang xét, rồi bổ sung bản ghi cục bộ đang chờ hoặc thuộc lớp dữ liệu cũ. Khi có bản ghi Google trùng ID với dữ liệu cục bộ, không cộng hai lần. Tra cứu thất bại trả lỗi thay vì danh sách rỗng; nếu không phân biệt hai kết quả, giao diện sẽ có thể biến sự cố mạng thành thông báo ``không xung đột''. Phép kiểm ở thời điểm duyệt lại cần thiết vì một khoảng trống lúc sửa nháp có thể đã bị chiếm trước lúc ghi. Dù vậy đây không phải khóa lịch phía Google; một tác nhân ngoài DeskHive vẫn có thể thêm lịch sau phép kiểm.
+
+\subsubsection{Quy tắc lặp và phạm vi của phép kiểm}
+Nháp lặp biểu diễn tần suất và điều kiện kết thúc bằng \texttt{RRULE}. Với lựa chọn hàng tuần hoặc hàng tháng dựng từ mẫu, ngày đã chọn quyết định thứ hoặc thứ tự tuần tương ứng. Với lặp tùy chỉnh, hệ thống kiểm khoảng lặp, các thứ và điều kiện dừng; nếu kết thúc theo ngày, ngày kết thúc không được trước ngày bắt đầu. Đối với lịch có giờ, thời điểm chốt ngày kết thúc được quy sang UTC khi tạo trường \texttt{UNTIL}. Việc chuẩn hóa này để quy tắc được hiểu nhất quán khi giao tiếp với Calendar hoặc xuất ICS, chứ không làm tăng phạm vi kiểm tra trùng.
+
+Giả sử lịch họp vào thứ Hai hàng tuần. Lần đầu không xung đột nhưng một thứ Hai ở tuần sau đã kín. Phép kiểm với khoảng của nháp chỉ trả lời được về lần đang xét, không chứng minh cả chuỗi trống. Mở rộng kiểm tra đến toàn bộ chuỗi cần chọn một chân trời hữu hạn cho quy tắc không có ngày kết thúc, trả lời cách xử lý ngoại lệ của từng lần diễn ra và quyết định chi phí truy vấn chấp nhận được. Trạng thái đã xác nhận cho biết định nghĩa sự kiện được ghi và đối soát, không bảo đảm tất cả các lần lặp tương lai không xung đột.
+
+\subsubsection{Hai lớp nhắc và cách tránh đếm lặp}
+Cấu hình nhắc lưu cùng bản ghi lúc duyệt, được chuyển thành nhắc dạng cửa sổ bật lên của Google Calendar và có thể được biểu diễn bằng báo thức trong ICS. Kênh hiển thị trên DeskHive là một cơ chế riêng: backend lấy các sự kiện đã xác nhận hoặc thuộc dữ liệu cũ, rồi xác định lần diễn ra còn $m$ phút với điều kiện $0\leq m\leq r$, trong đó $r$ là số phút nhắc của lần diễn ra hoặc bản ghi. Với lịch đám mây, ID của chuỗi lặp nối về bản ghi DeskHive, còn ID của lần diễn ra được gửi cho trình duyệt để tránh nhắc lặp. Với bản ghi cục bộ chưa có ID Google, chỉ mốc bắt đầu đã lưu được xét trong cửa sổ truy vấn.
+
+Ứng dụng web bỏ lượt khi tab không hiển thị và lọc những lần diễn ra đã thông báo trong phạm vi phiên của tab, như Hình~\ref{fig:ui-remind}. Điều này giảm lặp giữa các lượt thăm dò, nhưng không đồng bộ trạng thái đã nhắc giữa nhiều trình duyệt và không tạo dịch vụ chạy khi đóng tab. Bởi vậy, không nhận thông báo trên DeskHive chưa đủ để kết luận Google không tạo lịch; ngược lại, ảnh có thông báo chỉ chứng minh giao diện hiển thị đúng khi nhận một mục đến hạn. Đánh giá nhắc việc phải đo riêng điều kiện phát thông báo, việc chống trùng và sự hiện diện của tab.

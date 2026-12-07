@@ -1,0 +1,213 @@
+Bảng~\ref{tab:testcatalog} đối chiếu từng ca với định nghĩa trong mã nguồn. Phần đầu mỗi nhóm ghi đường dẫn; cột cuối ghi dòng bắt đầu hàm trong tệp đó. Một hàm có thể xuất hiện ở nhiều dòng nếu được chạy với nhiều bộ tham số. Mỗi dòng nêu tiêu chí mà mã kiểm tra, không phải kết quả thực thi.
+
+Các ca pytest chạy trong môi trường tạm: SQLite riêng, lịch cục bộ, bộ thăm dò thư tắt và cấu hình Google tách khỏi tài khoản thật. Ca định tuyến thư sử dụng hộp thư giả; một số ca API thay phiên kết nối bằng SQLite tạm. Ba kịch bản cuối chạy thủ công và phân biệt điều kiện dừng do lỗi với thông báo chỉ để quan sát.
+
+\begingroup\small
+\ReportTableWidth{4}
+\begin{longtable}[l]{@{}P{0.22}P{0.32}P{0.38}N{0.08}@{}}
+\caption{Ca kiểm thử và kịch bản smoke đối chiếu với mã nguồn}\label{tab:testcatalog}\\
+\toprule
+\textbf{Mục tiêu} & \textbf{Cách dựng và thao tác} & \textbf{Khẳng định hoặc quan sát} & \textbf{Dòng}\\ \midrule
+\endfirsthead
+\multicolumn{4}{@{}l@{}}{\small Bảng~\ref{tab:testcatalog} (tiếp theo)}\\
+\toprule
+\textbf{Mục tiêu} & \textbf{Cách dựng và thao tác} & \textbf{Khẳng định hoặc quan sát} & \textbf{Dòng}\\ \midrule
+\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_agents\_and\_api.py}}\\*
+Tình trạng máy chủ & Gọi API health qua TestClient & HTTP 200, trạng thái ok. & 10\\
+Cấu hình tích hợp & Đọc API trạng thái hệ thống & HTTP 200; có trạng thái Ollama, Gmail và lịch Google/local; không còn trường Outlook. & 16\\
+Tách suy nghĩ khỏi đáp án & Đưa văn bản có thẻ suy nghĩ vào bộ tách & Phần phân tích nằm trong thought; content chỉ còn câu trả lời. & 26\\
+Đọc JSON trong Markdown & Bóc khối JSON chứa một cuộc họp & Danh sách một phần tử, đúng tiêu đề và nhắc trước 15 phút. & 40\\
+Liệt kê lịch & Gọi API danh sách sự kiện & HTTP 200, thân trả về là danh sách. & 57\\
+Liệt kê thư mục & Gọi API thư mục email & HTTP 200; danh sách folders không rỗng. & 63\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_calendar\_extraction.py}}\\*
+Hiểu cách nói thời gian tiếng Việt & Cố định ngày tham chiếu; thử giờ tuyệt đối, tương đối và chuỗi trống & Ngày, thứ và giờ khớp từng cụm; mốc ISO dùng múi giờ Việt Nam; chuỗi trống không cho ngày. & 17\\
+Ánh xạ tên trường lịch & Khởi tạo schema với tên trường thay thế & Giữ tiêu đề, giờ đầu/cuối, nhắc 45 phút, nguồn email, độ tin cậy 0,95 và múi giờ mặc định. & 64\\
+Không tự đặt lịch mơ hồ & LLM giả trả một sự kiện thiếu giờ, độ tin cậy thấp; bật tự đặt & Trích một, đặt không sự kiện; một mục cần xác nhận kèm lý do. & 84\\
+Mô phỏng đặt lịch & LLM giả trả lịch đủ giờ; bật dry-run & Một mục mô phỏng, trạng thái có dấu dry-run và đường dẫn ICS rỗng. & 108\\
+ICS và chống trùng & Tạo hai lần cùng hẹn theo múi giờ Việt Nam; đọc tệp đầu & Tệp tồn tại, có múi giờ, giờ bắt đầu và báo trước 30 phút; lần hai trùng cùng ID. & 131\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_calendar\_providers.py}}\\*
+Thêm sự kiện Google & Giả API sự kiện; tìm theo hash trước và sau lần tạo & Lần đầu insert đúng tiêu đề, nhắc 20 phút và hash; lần sau trả trùng cùng ID. & 10\\
+Xóa lịch từ xa & Giả dịch vụ Google rồi xóa theo ID & Trả thành công và gọi thao tác delete. & 64\\
+Đọc lịch từ xa & Giả phản hồi danh sách một sự kiện & Một phần tử với đúng ID và tiêu đề mẫu. & 77\\
+Phân biệt lỗi tra lịch bận & Giả lỗi khi liệt kê lịch Google của bản nháp; quyền bị từ chối $\to$ 401 & HTTPException đúng loại lỗi; không truy vấn DB thay thế. & 104\\
+Phân biệt lỗi tra lịch bận & Giả lỗi khi liệt kê lịch Google của bản nháp; refresh hết hiệu lực $\to$ 401 & HTTPException đúng loại lỗi; không truy vấn DB thay thế. & 104\\
+Phân biệt lỗi tra lịch bận & Giả lỗi khi liệt kê lịch Google của bản nháp; refresh lỗi tạm thời $\to$ 503 & HTTPException đúng loại lỗi; không truy vấn DB thay thế. & 104\\
+Phân biệt lỗi tra lịch bận & Giả lỗi khi liệt kê lịch Google của bản nháp; hết thời gian $\to$ 503 & HTTPException đúng loại lỗi; không truy vấn DB thay thế. & 104\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_calendar\_service.py}}\\*
+Mã hóa sự kiện thành ICS & Dựng sự kiện rồi tạo nội dung ICS & Có biên lịch/sự kiện, tiêu đề, múi giờ và báo hiển thị trước 30 phút. & 8\\
+Tạo lịch qua dịch vụ & Gọi tạo với tiêu đề, thời điểm và nhắc 45 phút & Báo thành công, giữ tiêu đề và số phút, trả khóa đường dẫn ICS. & 34\\
+Nhận ra hẹn đã có & Tạo lại cùng sự kiện & Lần đầu mới, lần hai trùng; cả hai phản hồi thành công. & 47\\
+Trạng thái tích hợp lịch & Đọc trạng thái Google Calendar & Có hai khóa cấu hình và xác thực; không yêu cầu đã kết nối. & 67\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_chat\_attachments.py}}\\*
+Đúng người nhận và công cụ & Chat với người nhận nội tuyến và yêu cầu soạn; chặn lời gọi mô hình & Đúng công cụ và hai người nhận, không chọn nguồn; nháp có đúng danh sách nhận. & 15\\
+Giới hạn nguồn được nhắc & Dựng thư và PDF, thử chọn riêng/chung và nguồn không tồn tại & Cờ nhắc và danh sách nguồn đúng; không nhân đôi tệp từ thư; nguồn sai trả 404. & 53\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_chat\_calendar\_followup.py}}\\*
+Sửa giờ nháp hiện tại & SQLite có một nháp và 12 tin; mô hình giả thử tạo rồi sửa giờ & Chỉ tám tin cuối; lần tạo bị chặn, nháp giữ ID/ngày, đổi giờ đầu, giờ cuối rỗng, phiên bản 2. & 14\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_chat\_email\_draft.py}}\\*
+Soạn nháp theo thành viên & Dựng dự án, lịch sử và phản hồi công cụ giả; không nhắc cả nhóm & Không lộ địa chỉ thành viên trong đầu vào mô hình; chặn người nhận không trích dẫn; ghi lịch sử nháp chưa gửi. & 24\\
+Soạn nháp theo thành viên & Dựng dự án, lịch sử và phản hồi công cụ giả; nhắc cả nhóm & Không lộ địa chỉ thành viên trong đầu vào mô hình; chặn người nhận không trích dẫn; ghi lịch sử nháp chưa gửi. & 24\\
+Gửi một lần và đối soát & Gửi lại bản duyệt; mô phỏng kết quả Gmail, rồi tra trạng thái; gửi được xác nhận ngay $\to$ sent & Sai phạm vi trả 404; chỉ gửi một lần; sau đối soát lịch sử ghi đã gửi, giữ bản văn bản và HTML đã lọc. & 80\\
+Gửi một lần và đối soát & Gửi lại bản duyệt; mô phỏng kết quả Gmail, rồi tra trạng thái; chưa rõ kết quả $\to$ uncertain rồi sent & Sai phạm vi trả 404; chỉ gửi một lần; sau đối soát lịch sử ghi đã gửi, giữ bản văn bản và HTML đã lọc. & 80\\
+Bảo toàn MIME thư trả lời & Dựng thư trả lời đã duyệt có liên kết và một tệp; bắt MIME & Phần plain đúng nội dung, HTML giữ liên kết, đúng tên tệp đính kèm. & 135\\
+Gửi kèm tệp tải lên & Gửi multipart đến API chat, bắt bản MIME & HTTP 200, metadata tệp khớp; MIME giữ tên và byte gốc. & 151\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_chat\_sessions.py}}\\*
+Vòng đời phiên chat & Tạo, liệt kê, đổi tên, xem chi tiết và xóa phiên qua API & Phiên có trong danh sách; tên mới được lưu, lịch sử ban đầu rỗng; đọc sau xóa trả 404. & 11\\
+Giữ lịch sử nhiều lượt & Giả bộ định tuyến; gửi hai lượt vào cùng phiên & Giữ ID, nội dung và vai trò; lưu suy nghĩ và agent, số tin tăng từ hai lên bốn. & 48\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_email\_folders\_and\_digest.py}}\\*
+Đọc mức khẩn từ phân tích & Phân tích bốn mẫu có mức độ khác nhau & Phân đúng thấp, trung bình, cao, khẩn; mẫu sự cố bật cờ vấn đề. & 34\\
+Nhận dạng danh mục & Đưa ba thư nộp bài, thông báo và câu hỏi vào bộ phân tích & Trả lần lượt Nộp bài, Học vụ, Thắc mắc. & 78\\
+Ghép quy tắc thư mục & Lưu quy tắc từ khóa/tên miền; thử ba thư & Người gửi khớp hoặc có từ khóa đều vào thư mục; thư ngoài quy tắc không khớp. & 92\\
+Quản lý quy tắc qua API & Tạo quy tắc, đọc danh sách và thư mục rồi xóa & Hiện đúng một quy tắc và tên thư mục; sau xóa danh sách trống. & 149\\
+Tóm tắt PDF của thư & Dựng thư có PDF và giả kết quả phân tích & Tên PDF, chi tiết tóm tắt, mức thấp và loại nộp bài khớp. & 189\\
+Tổng hợp thư và xuất PDF & Dựng 30 thư trong bốn nhóm; tạo báo cáo, đọc PDF và gọi tải & Tổng nhóm 10/8/5/7, bảy khẩn, mười PDF; có hành động, tiêu đề và ít nhất một trang; tải đúng MIME, trên 2.000 byte. & 234\\
+Lưu kết quả phân tích & Giả thư Gmail và phân tích; gọi API xử lý rồi đọc lại từ DB qua API & Một mục giữ ID, tóm tắt, mức độ, loại, người gửi và thư mục. & 345\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_email\_polling.py}}\\*
+Đọc EML nhiều phần & Tạo email MIME có nội dung và một PDF & ID, chủ đề, người gửi và nội dung đúng; một tệp PDF đúng tên và byte. & 27\\
+Đọc thư và tệp Gmail & Giả lấy thư Gmail và dữ liệu đính kèm & Nhận một thư đúng metadata/nội dung; PDF giải mã đúng tên, loại và byte. & 60\\
+Không xử lý lại thư cũ & Quét hai vòng cùng thư, giả tác vụ trích lịch & Vòng đầu xử lý một thư và gọi trích lịch; vòng hai không xử lý mới và không gọi lại. & 118\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_feedback.py}}\\*
+Lưu token kín & Tạo kho tạm; ghi, đọc lại rồi xóa token mẫu & Tệp mã hóa không chứa access token thô; khôi phục hai trường; sau xóa không tìm thấy. & 25\\
+Thống kê phản hồi & Gửi hai phản hồi khác agent/điểm rồi đọc, lọc và thống kê & Có hai mục, bộ lọc còn một; một sửa, một tích cực, một tiêu cực, mỗi agent một. & 56\\
+Xuất dữ liệu ưu tiên & Ghi phản hồi mẫu; xuất DPO và GRPO vào thư mục tạm & Đúng một cặp DPO chosen/rejected; hai dòng GRPO, mẫu có hai đáp án gồm bản sửa thưởng 1. & 107\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_gmail\_inbox\_preview.py}}\\*
+Giới hạn xem trước plain & Giả metadata và nội dung inline dài; theo dõi trường truy vấn & Cắt ở 12.000 ký tự, giữ nhãn; chỉ lần sau lấy dữ liệu thân, không đọc tệp. & 14\\
+Lùi về snippet an toàn & Giả phần MIME có tệp hoặc quá lớn & Trả snippet plain đã giải mã, cờ rút gọn và nhãn; chỉ hỏi metadata một lần, không tải tệp. & 35\\
+Giới hạn trường cấp cho AI & Gọi lấy snippet qua API Gmail giả & Chỉ yêu cầu snippet, nhãn, historyId; trả đúng bộ giá trị và không gọi attachments. & 54\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_gmail\_send.py}}\\*
+Gửi MIME qua Gmail & Giả lệnh send và giải mã lại MIME đã gửi & Gọi một lần cho tài khoản hiện tại; đúng To/Cc/Bcc, tiêu đề và nội dung; trả ID, thread và nhãn SENT. & 18\\
+Chặn đầu vào gửi sai & Thử thiếu người nhận, địa chỉ sai, tiêu đề xuống dòng & Từng lần phát sinh ValueError với thông báo tương ứng. & 60\\
+Yêu cầu đủ quyền Gmail & Tạo token tạm thiếu scope; gọi xác thực và thao tác cần quyền & Không coi là đã đăng nhập, thao tác bị PermissionError. & 76\\
+Hợp đồng API gửi thư & Giả chưa xác thực, đầu vào sai, gửi thành công và lỗi provider & Lần lượt HTTP 401, 400, 200 có ID, 502. & 99\\
+Trạng thái Gmail qua API & Giả xác thực và hồ sơ tài khoản & HTTP 200, đúng cờ/địa chỉ mẫu và có hai khóa đường dẫn cấu hình/token. & 160\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_inbox\_classifier.py}}\\*
+Căn cứ ngữ nghĩa & Giả phản hồi chọn nhãn với trích dẫn; đưa snippet dài & Chọn đúng nhãn dù không trùng từ; tối đa 256 token; chỉ gửi tiêu đề, snippet cắt 1.000 ký tự, cặp ID/tên nhãn. & 30\\
+Bác căn cứ không hợp lệ & Thay đổi từng trường trong quyết định mô hình giả; nhãn hệ thống & Không trả nhãn để định tuyến. & 48\\
+Bác căn cứ không hợp lệ & Thay đổi từng trường trong quyết định mô hình giả; nhãn null & Không trả nhãn để định tuyến. & 48\\
+Bác căn cứ không hợp lệ & Thay đổi từng trường trong quyết định mô hình giả; độ tin cậy 0,47 & Không trả nhãn để định tuyến. & 48\\
+Bác căn cứ không hợp lệ & Thay đổi từng trường trong quyết định mô hình giả; danh sách căn cứ rỗng & Không trả nhãn để định tuyến. & 48\\
+Bác căn cứ không hợp lệ & Thay đổi từng trường trong quyết định mô hình giả; trích dẫn không có trong thư & Không trả nhãn để định tuyến. & 48\\
+Bác căn cứ không hợp lệ & Thay đổi từng trường trong quyết định mô hình giả; trích từ trường không cho phép & Không trả nhãn để định tuyến. & 48\\
+Bác căn cứ không hợp lệ & Thay đổi từng trường trong quyết định mô hình giả; trích dẫn quá ngắn & Không trả nhãn để định tuyến. & 48\\
+Bác căn cứ không hợp lệ & Thay đổi từng trường trong quyết định mô hình giả; khóa ngoài hợp đồng & Không trả nhãn để định tuyến. & 48\\
+Chặn chỉ thị trong thư & Đưa tiêu đề cố ra lệnh cho mô hình & Không chọn nhãn và không gọi suy luận. & 53\\
+Chỉ dùng mô hình local đã chọn & Giả bộ chọn lần lượt trả remote, tag cloud, mô hình local & Hai trường hợp đầu bị loại; chỉ mô hình local được dùng; kiểm tra resolve và rollback. & 60\\
+Nhận diện Ollama Docker mặc định & SQLite với cấu hình môi trường, sau đó thêm provider riêng và đổi URL & Dùng được mặc định mà không đổi cờ runtime; không suy diễn danh tính từ URL hoặc dùng fallback. & 73\\
+Kiểm tra manifest Ollama & Giả lần lượt manifest chuyển tiếp từ xa và manifest blob local & Remote chỉ nhận truy vấn manifest; local mới nhận tiếp yêu cầu chat và trả nhãn. & 99\\
+Giới hạn DNS của bộ phân loại & Thử IP công cộng, DNS hỗn hợp rồi DNS chỉ trả IP riêng & Hai trường hợp đầu ném ValueError; trường hợp riêng ghim IP, giữ Host và chỉ phân giải một lần. & 112\\
+Hết giờ không đổi mô hình & Giả yêu cầu local bị ReadTimeout & Không chọn nhãn; đúng một lần yêu cầu. & 128\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_inbox\_project\_integration.py}}\\*
+Giữ quy tắc khi cập nhật & Tạo dự án với miền/tiêu đề cần chuẩn hóa; client cũ sửa rồi xóa rõ ràng & Chuẩn hóa IDNA và văn bản; bỏ qua trường thì giữ quy tắc, gửi mảng rỗng mới xóa. & 23\\
+Từ chối điều kiện thư sai & Đưa điều kiện không hợp lệ vào schema; quy tắc trống & Phát sinh ValueError khi kiểm tra điều kiện. & 44\\
+Từ chối điều kiện thư sai & Đưa điều kiện không hợp lệ vào schema; tiêu đề chỉ có khoảng trắng & Phát sinh ValueError khi kiểm tra điều kiện. & 44\\
+Từ chối điều kiện thư sai & Đưa điều kiện không hợp lệ vào schema; miền có wildcard & Phát sinh ValueError khi kiểm tra điều kiện. & 44\\
+Từ chối điều kiện thư sai & Đưa điều kiện không hợp lệ vào schema; đồng thời đặt địa chỉ và miền & Phát sinh ValueError khi kiểm tra điều kiện. & 44\\
+Nâng cấp schema inbox & Bỏ bốn cột từ SQLite đã có dữ liệu, khởi tạo lại hai lần & Giữ nhãn và checkpoint; cột mới có giá trị mặc định, thông báo cũ còn tồn tại. & 57\\
+Duy trì nhập theo nhãn & Bật định tuyến inbox; giả Gmail khi đồng bộ dự án & Chỉ lấy trang của nhãn dự án; không thêm nhãn vào thư. & 85\\
+Đánh thức đồng bộ sớm & Đặt lần thử mới nhất trùng mốc yêu cầu; giả start job & Kết quả có dự án và đã gọi tạo job cho đúng ID. & 100\\
+Không xóa tín hiệu mới & Phát tín hiệu trong khi sync; giả lần lượt lỗi lưu và lỗi phân tích & Giữ mốc mới sau chạy cũ và sau lỗi lưu; xóa mốc sau lỗi ở bước phân tích. & 112\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_inbox\_routing.py}}\\*
+Không quét khi chưa sẵn sàng & Thử trạng thái tắt, lần bật đầu, rồi mất quyền Gmail & Khi bật chỉ ghi checkpoint; không quét hộp thư hay sửa nhãn khi chưa xác minh. & 89\\
+Ưu tiên quy tắc định tuyến & Hai dự án, hai trang lịch sử, thành viên chung, thư đã gắn nhãn và thư bị loại & Chỉ ba lần ghi cho bảy thông báo; xung đột cần duyệt, giữ nhãn thủ công, cập nhật checkpoint và yêu cầu sync. & 106\\
+Đối soát sau mất phản hồi & Giả Gmail đã áp nhãn rồi timeout; mở phiên DB mới & Từ chưa rõ thành đã định tuyến; đánh thức sync sau xác nhận và không ghi Gmail lần hai. & 150\\
+Thử lại do người dùng & Giả timeout và HTTP 403, quét lại; sau đó người dùng gắn nhãn hoặc thử lại & Giữ INBOX, không lặp ghi tự động; tôn trọng nhãn người dùng, chỉ thử lại thư bị từ chối khi có yêu cầu. & 177\\
+Phục hồi lịch sử hết hạn & Giả history trả 404; quét trang trùng ID có thư quá cũ & Chỉ lấy thư mới và vùng chồng lấn, cảnh báo 48 giờ, cập nhật checkpoint; quét lại không thêm bản sao. & 204\\
+Lỗi danh mục và nhãn thay đổi & Giả lỗi danh mục, sau đó thay đổi nhãn đích hoặc nhãn thư & Ghi pending và tiến checkpoint; sau đối chiếu chuyển cần duyệt hoặc giữ nhãn hiện hữu, không gọi sửa thư. & 230\\
+Không tiến khi lặp trang & Giả Gmail trả lặp page token & Chỉ lấy hai trang; giữ nguyên checkpoint. & 258\\
+Cô lập thông báo theo tài khoản & Gọi API phân trang, đánh dấu đã đọc rồi xoay tài khoản Gmail & Đúng thứ tự và số chưa đọc; yêu cầu mâu thuẫn bị 422; tài khoản mới không thấy/sửa thông báo cũ. & 269\\
+Mở đúng hộp thư Gmail & Giả RFC Message-ID có/thiếu, lỗi 404 và đổi tài khoản trước/sau tra & Trả 303 không cache; tìm chính xác hoặc về hộp thư an toàn; không đổi nhãn hay đánh dấu đã xem. & 317\\
+Chỉ đọc metadata Message-ID & Giả danh sách header từ Gmail; một header hợp lệ $\to$ ID đã chuẩn hóa & Chỉ gọi một lần đúng trường Message-ID; kết quả theo tính hợp lệ của header. & 377\\
+Chỉ đọc metadata Message-ID & Giả danh sách header từ Gmail; thiếu header $\to$ None & Chỉ gọi một lần đúng trường Message-ID; kết quả theo tính hợp lệ của header. & 377\\
+Chỉ đọc metadata Message-ID & Giả danh sách header từ Gmail; header có phần dư $\to$ None & Chỉ gọi một lần đúng trường Message-ID; kết quả theo tính hợp lệ của header. & 377\\
+Chỉ đọc metadata Message-ID & Giả danh sách header từ Gmail; nhiều header $\to$ None & Chỉ gọi một lần đúng trường Message-ID; kết quả theo tính hợp lệ của header. & 377\\
+Ghim hồ sơ và cập nhật nhãn & Giả hai Gmail client và đổi token tạm khi đang sử dụng & Cache hồ sơ; chỉ đọc From/Subject; thêm nhãn/bỏ INBOX bằng một lần ghi không retry; token đổi làm mất hiệu lực hồ sơ cũ. & 388\\
+Cài đặt từng phần và định tuyến tay & API với nhãn dự án/nhãn riêng, thử sửa cờ, xem trước và định tuyến lặp & Giữ cờ không sửa; từ chối payload rỗng; lọc nhãn hệ thống, preview không cache; chỉ ghi một lần và không đọc chéo tài khoản. & 424\\
+AI không khóa hàng đợi & Chặn suy luận trên luồng riêng, đồng thời nhận thư mới và gắn nhãn tay & Không giữ giao dịch trong suy luận; nhãn tay thắng, thư mới dùng nhãn AI; chỉ hai lần ghi Gmail. & 489\\
+Kiểm tra lại sau suy luận & Thay đổi trạng thái trong lúc bộ phân loại giả đang chạy; nhãn Gmail đổi $\to$ labeled & Đọc snippet một lần, không ghi nhãn từ kết quả đã cũ; trạng thái phụ thuộc thay đổi. & 540\\
+Kiểm tra lại sau suy luận & Thay đổi trạng thái trong lúc bộ phân loại giả đang chạy; lịch sử đổi $\to$ needs\_review & Đọc snippet một lần, không ghi nhãn từ kết quả đã cũ; trạng thái phụ thuộc thay đổi. & 540\\
+Kiểm tra lại sau suy luận & Thay đổi trạng thái trong lúc bộ phân loại giả đang chạy; tắt AI $\to$ needs\_review & Đọc snippet một lần, không ghi nhãn từ kết quả đã cũ; trạng thái phụ thuộc thay đổi. & 540\\
+Kiểm tra lại sau suy luận & Thay đổi trạng thái trong lúc bộ phân loại giả đang chạy; xuất hiện quy tắc $\to$ needs\_review & Đọc snippet một lần, không ghi nhãn từ kết quả đã cũ; trạng thái phụ thuộc thay đổi. & 540\\
+Kiểm tra lại sau suy luận & Thay đổi trạng thái trong lúc bộ phân loại giả đang chạy; tài khoản đổi $\to$ pending & Đọc snippet một lần, không ghi nhãn từ kết quả đã cũ; trạng thái phụ thuộc thay đổi. & 540\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_pagination\_and\_views.py}}\\*
+Trang sự kiện lịch & Nạp năm sự kiện, đọc trang đầu/cuối với cỡ hai và danh sách cũ & Ba trang, trang cuối một sự kiện; đúng thứ tự, API cũ trả danh sách đủ năm. & 28\\
+Trang thư đã xử lý & Nạp bảy thư; đọc với cỡ ba và không phân trang & Ba trang, trang đầu ba; dạng cũ trả đủ bảy. & 70\\
+Trang phản hồi có lọc & Nạp sáu phản hồi; lấy trang bốn và lọc theo agent & Hai trang khi chưa lọc; sau lọc tổng ba, trang yêu cầu có hai. & 104\\
+Trang phương án & Nạp năm phương án, lấy cỡ hai và dạng danh sách & Ba trang, trang đầu hai; dạng cũ trả đủ năm. & 136\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_pdf\_loader.py}}\\*
+Đọc nội dung theo trang & Tạo PDF hai trang có chữ bằng PyMuPDF & Đủ hai trang và hai đoạn mẫu, không phải scan, kích thước dương. & 8\\
+Nhận diện PDF scan & Dựng PDF một trang chỉ có hình chữ nhật & Một trang, bật cờ scan và có cảnh báo scan. & 34\\
+Giữ văn bản nhiều trang & Tạo PDF năm trang đánh số & Đủ năm trang, giữ nội dung trang 3 và 5; không đánh dấu scan. & 51\\
+Chặn byte không phải PDF & Nạp chuỗi byte không có chữ ký PDF & ValueError báo sai chữ ký. & 68\\
+Chặn PDF rỗng & Nạp chuỗi byte độ dài bằng không & ValueError báo PDF rỗng. & 74\\
+Áp giới hạn dung lượng & Tạo PDF hợp lệ nhưng đặt dung lượng cho phép bằng không & ValueError báo vượt giới hạn. & 79\\
+Đọc từ bộ nhớ & Xuất PDF thành byte; truyền tên tệp khi đọc & Giữ tên, đọc đúng nội dung và không gắn cờ scan. & 92\\
+Tách đoạn từ PDF & Nạp năm trang; chia với mục tiêu 50 token, chồng lấn 10 & Ít nhất hai đoạn; ước lượng mỗi đoạn không quá 100 token. & 105\\
+Giữ nội dung khi chia đoạn & Chia văn bản ba đoạn với mục tiêu 50 token và chồng lấn 10 & Có ít nhất một đoạn và còn cụm từ khóa mẫu. & 122\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_projects.py}}\\*
+Lưu cấu hình dự án & Tạo dự án hai thành viên, đổi tên/icon/cấu hình rồi đọc và tìm kiếm & Chuẩn hóa email/vai trò, giữ cấu hình và icon; tìm thấy theo tên mới, từ khóa lạ trả rỗng. & 44\\
+Từ chối dự án sai & POST dự án với một thuộc tính sai; tiêu đề trắng & HTTP 422, danh sách dự án vẫn rỗng. & 69\\
+Từ chối dự án sai & POST dự án với một thuộc tính sai; icon không hỗ trợ & HTTP 422, danh sách dự án vẫn rỗng. & 69\\
+Từ chối dự án sai & POST dự án với một thuộc tính sai; email sai & HTTP 422, danh sách dự án vẫn rỗng. & 69\\
+Từ chối dự án sai & POST dự án với một thuộc tính sai; hai email trùng khi chuẩn hóa & HTTP 422, danh sách dự án vẫn rỗng. & 69\\
+Từ chối dự án sai & POST dự án với một thuộc tính sai; vai trò không hỗ trợ & HTTP 422, danh sách dự án vẫn rỗng. & 69\\
+Từ chối dự án sai & POST dự án với một thuộc tính sai; khoảng đồng bộ 29 phút & HTTP 422, danh sách dự án vẫn rỗng. & 69\\
+Từ chối dự án sai & POST dự án với một thuộc tính sai; khoảng đồng bộ 721 phút & HTTP 422, danh sách dự án vẫn rỗng. & 69\\
+Từ chối dự án sai & POST dự án với một thuộc tính sai; nhắc trước 20 phút & HTTP 422, danh sách dự án vẫn rỗng. & 69\\
+Từ chối dự án sai & POST dự án với một thuộc tính sai; khóa cấu hình không hỗ trợ & HTTP 422, danh sách dự án vẫn rỗng. & 69\\
+Từ chối dự án sai & POST dự án với một thuộc tính sai; có ID nhãn nhưng thiếu tên & HTTP 422, danh sách dự án vẫn rỗng. & 69\\
+Giữ chỗ nhãn khi xóa mềm & Hai dự án tranh nhãn; thử đổi, xóa, tái dùng và khôi phục & 409 không sửa dở tên/thành viên; xóa 204 nhưng không tái dùng nhãn, khôi phục được. & 75\\
+Cô lập API tài nguyên & Tạo hai dự án chứa tài nguyên và phiên; truy cập từ dự án khác/không gian cũ & Danh sách không lộ dữ liệu; đọc/sửa/xóa sai phạm vi trả 404, không gọi LLM cho phiên sai. & 90\\
+Cô lập ngữ cảnh hội thoại & Dựng một dự án có tài liệu; giả LLM thành công rồi thất bại; theo dõi tác vụ & Prompt chứa ngữ cảnh đã chọn; chỉ lưu cặp hỏi/đáp thành công, không chạy hành động hoặc lưu thêm phiên lỗi. & 128\\
+Không mượn thư cho digest & Chỉ dự án khác có thư; yêu cầu báo cáo của dự án rỗng & HTTP 200 nhưng tổng số thư bằng không. & 146\\
+Di trú dữ liệu cũ & Tạo schema cũ trên SQLite tạm, chạy khởi tạo nhiều lần & Nội dung cũ gắn dự án legacy; chỉ một dự án legacy, bảng phiên có cột dự án. & 157\\
+Tôn trọng quyền góp phản hồi & Hai dự án với thiết lập thu thập khác nhau; gửi phản hồi cả hai & Nơi tắt trả 403 và thống kê không; nơi bật trả 200 và chỉ đếm một. & 174\\
+Cô lập PDF tải lên & Tải PDF vào dự án, thử đọc chéo rồi xóa/khôi phục dự án & Byte đúng cho chủ sở hữu; dự án khác hoặc dự án đang xóa trả 404; sau khôi phục đọc lại đúng byte. & 187\\
+Không báo tạo nhãn thành công giả & Giả thiếu xác thực và lỗi Google khi tạo nhãn & Danh sách/tạo trả 401 khi chưa đăng nhập; lỗi từ xa thành 502; không phát sinh dự án. & 212\\
+Giữ lịch đúng dự án & Tạo lịch với mặc định dự án rồi thử tạo trùng trong/ngoài dự án & Nhắc 15 phút; trùng cùng dự án trả 200, khác dự án trả 409; bản ghi vẫn thuộc dự án đầu. & 222\\
+Cô lập tệp báo cáo & Tạo tệp PDF báo cáo riêng rồi thử tải dưới ba phạm vi & Chủ sở hữu nhận 200, dự án khác và không gian cũ nhận 404. & 237\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_summary\_solution\_agents.py}}\\*
+Tách phần tóm tắt & Đọc Markdown tóm tắt có cấu trúc & Đúng ý điều hành, ba ý chính, hai cam kết và hai hạn; giữ hạn mẫu. & 63\\
+Tách phần phương án & Đọc Markdown phương án có nguyên nhân và ba giai đoạn & Có nguyên nhân, ít nhất hai giải pháp mỗi giai đoạn, rủi ro và hai hành động. & 73\\
+Tóm tắt văn bản ngắn & Giả phản hồi LLM theo mẫu khi tóm tắt một đoạn & Đúng kiểu kết quả, ba ý chính, hai hạn chót và thời gian dương. & 83\\
+Tóm tắt tài liệu dài & Sinh văn bản dài; giả kết quả riêng cho bước map/reduce & Kết quả đúng kiểu, giữ tên tài liệu và có ý chính; không khẳng định số lần gọi. & 98\\
+Báo scan thay vì tóm tắt & Tạo PDF một trang chỉ có hình rồi gọi agent & Một trang và tóm tắt điều hành có cảnh báo scan. & 127\\
+Đề xuất giải pháp & Giả phản hồi LLM cho vấn đề có bối cảnh và ràng buộc & Đúng kiểu kết quả, đúng nguyên nhân, ít nhất hai giải pháp tức thời và hai hành động, thời gian dương. & 141\\
+Không đổi mô hình khi lỗi & Giả provider từ chối xác thực & Ném LLMError giữ lý do; gọi generate đúng một lần. & 161\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/tests/test\_tasks\_and\_notifications.py}}\\*
+Vòng đời tác vụ & Tạo tác vụ ưu tiên cao từ thư; liệt kê, hoàn tất, lọc rồi xóa & Khởi tạo pending, có thống kê; thấy tác vụ sau lọc completed; xóa thành công, xóa lần nữa trả 404. & 17\\
+Lọc tác vụ theo nguồn & Tạo hai tác vụ từ các nguồn khác nhau; lọc PDF & Có ID từ PDF và không có ID còn lại. & 63\\
+Liệt kê hẹn sắp tới & Ghi sự kiện sau ba giờ; gọi cửa sổ 24 giờ rồi dọn bản ghi & HTTP 200, có tổng và danh sách chứa ID sự kiện vừa ghi. & 80\\
+Hợp đồng API DPO/nạp lại & Yêu cầu ba epoch rồi gọi API nạp mô hình & Hai phản hồi 200 và báo thành công; ba dòng log, đường dẫn dữ liệu, tên mô hình, VRAM và cửa sổ ngữ cảnh; không đo chất lượng mô hình. & 109\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/scripts/smoke\_test\_email.py}}\\*
+Quan sát vòng quét EML & Khởi tạo DB, ghi EML mẫu có PDF vào thư mục nhận rồi gọi poll\_once. & In số đã xử lý và bản ghi thư/lịch; dọn EML. Không có assert đối với số lượng hay nội dung. & 63\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/scripts/smoke\_test\_gmail\_send.py}}\\*
+Thử gửi qua Gmail thật & Cần cấu hình OAuth; xác thực, lấy hồ sơ và gửi nếu không chọn chỉ xác thực. & Thiếu cấu hình hoặc lỗi xác thực/hồ sơ/gửi: thoát 1. Thiếu SENT hoặc không thấy thư đến chỉ cảnh báo. & 30\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\texttt{backend/scripts/smoke\_test\_google\_calendar.py}}\\*
+Thử tạo và xóa lịch Google & Dùng OAuth; nếu không chọn chỉ xác thực, tạo hẹn có hash rồi tìm và xóa. & Thiếu cấu hình: trở về; lỗi xác thực/tạo: thoát 1. Không tìm được trùng hoặc xóa không được chỉ in thông báo. & 40\\
+\end{longtable}\endgroup

@@ -1,0 +1,14 @@
+\subsection{Hạn chế}\label{sec:limitations}
+\begin{itemize}
+\item \textbf{Truy hồi.} Mã tra nguồn chat tìm từ khóa trên các cửa sổ ký tự của các nguồn đã được phép, không phải tra cứu ngữ nghĩa trên một chỉ mục vector. Hai tệp dự kiến triển khai BGE-M3 và Qdrant hiện chỉ có TODO.
+\item \textbf{Trích xuất và diễn giải.} PDF scan có thể thiếu chữ sau khi trích xuất; OCR không bật mặc định. Các chỉ số ngân sách ước lượng theo số từ không phải kết quả tokenizer của nhà cung cấp. Đúng cấu trúc hoặc có trích dẫn không chứng minh nội dung diễn giải chính xác.
+\item \textbf{Tác động bên ngoài.} Khi mất phản hồi sau gửi hoặc tạo lịch, hệ thống phải đối soát; không nên suy ra trạng thái từ việc có nháp hay có liên kết. Khóa xử lý lịch không điều phối nhiều tiến trình.
+\item \textbf{Nghiệm thu.} Bộ kiểm thử thu thập không đầy đủ ở lần chạy được ghi nhận; các ca chạy được chưa đạt toàn bộ. Chưa có dữ liệu nghiệm thu OAuth thực, chất lượng trích xuất tiếng Việt hay kết quả huấn luyện trên tập độc lập trong bằng chứng này.
+\end{itemize}
+\subsection{Hướng phát triển}
+Các mục sau là đề xuất, không phải chức năng đã hoàn thành:
+\begin{enumerate}
+\item Trước hết sửa chỗ thu thập test bị lỗi, rồi phân loại 13 ca không đạt theo hợp đồng API, dữ liệu dựng và môi trường; chạy lại cùng cấu hình trước khi thử với Google thật.
+\item Dựng tập PDF tiếng Việt có nhãn chuẩn theo trang, tách văn bản số và bản scan; đối chiếu hạn chót, cam kết và trích dẫn trước khi quyết định bật OCR hoặc thử truy hồi ngữ nghĩa.
+\item Với nhu cầu chạy nhiều tiến trình, kiểm chứng cơ chế ghi và đối soát dưới thử nghiệm mất phản hồi và thực thi đồng thời; việc có khóa nội tiến trình hiện tại không đủ bằng chứng cho phương án này.
+\end{enumerate}

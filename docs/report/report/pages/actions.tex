@@ -1,0 +1,125 @@
+% Phần bổ sung mục 4; đối chiếu research/evidence-actions.md.
+\subsection{Mô hình được phép yêu cầu những thao tác nào?}
+
+Trong chat dự án, mô hình không giữ một đối tượng Gmail hay Calendar để tự gọi. Nó trả về JSON: hoặc yêu cầu chạy một đến ba công cụ, hoặc đưa ra câu trả lời cuối. Backend phân biệt hai dạng theo trường \texttt{action}, kiểm kiểu, bác trường dư, khóa JSON trùng và số không hữu hạn. Nếu cả lô sai cấu trúc, không công cụ nào trong lô được chạy. Bộ phân loại ý định cũ trong kho mã có nhánh gửi thư; đó không phải đường thực thi của endpoint chat dự án. Danh sách đầy đủ mà endpoint này trao cho mô hình nằm ở Bảng~\ref{tab:act-tools}. Những thao tác ghi lên Google trong Hình~\ref{fig:act-gmail} và~\ref{fig:act-calendar} là yêu cầu API riêng sau khi người dùng rà soát, không phải công cụ thứ sáu hay thứ bảy.
+
+\begingroup
+\small
+\ReportTableWidth{2}
+\begin{longtable}[l]{@{}P{0.41}P{0.59}@{}}
+\caption{Năm công cụ của chat dự án: hợp đồng đầu vào, điều kiện chạy và kết quả trả về}\label{tab:act-tools}\\
+\toprule
+\textbf{Công cụ và tham số} & \textbf{Kiểm tra phía backend và ý nghĩa của kết quả}\\\midrule
+\endfirsthead
+\multicolumn{2}{@{}l@{}}{\small Bảng~\ref{tab:act-tools} (tiếp theo)}\\
+\toprule
+\textbf{Công cụ và tham số} & \textbf{Kiểm tra phía backend và ý nghĩa của kết quả}\\\midrule
+\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+\texttt{search\_sources}\par \texttt{query}: chuỗi 1--300 ký tự. & Tách từ khóa, không phân biệt hoa thường; xếp hạng theo số từ khóa có mặt. Quét tối đa 300.000 ký tự mỗi nguồn trong danh mục của lượt này, theo cửa sổ 1.800 ký tự, bước 1.600. Trả tối đa bốn đoạn trong ngân sách, kèm mã bằng chứng và các đoạn trích có mã. Không tìm thấy không có nghĩa là cả tài liệu không nhắc đến chủ đề.\\\addlinespace[.3em]
+\texttt{read\_source}\par \texttt{source\_id}: 1--30 ký tự; \texttt{page}: tùy chọn, từ 1; \texttt{offset}: mặc định 0, tối đa 2.000.000, không âm. & Chỉ nhận mã trong danh mục; bỏ số trang thì đọc trang khả dụng đầu tiên. Phân biệt mã lạ, trang không có và cửa sổ không có chữ. Trả trang, bằng chứng của tối đa 1.800 ký tự và \texttt{next\_offset} (tăng 1.600 nếu còn văn bản; nếu hết thì null). Danh sách bằng chứng có thể rỗng khi hết ngân sách.\\\addlinespace[.3em]
+\texttt{propose\_calendar\_drafts}\par \texttt{request\_quote}: 3--1.000 ký tự; \texttt{evidence\_ids}: mặc định rỗng, nhiều nhất 8 mã. & Câu trích phải nằm trong tin hiện tại sau chuẩn hóa khoảng trắng; mã bằng chứng phải đã có trong lượt. Chừa ngân sách cho câu trả lời cuối; chặn đề xuất mới nếu đã thay đổi lịch trong lượt hoặc chỉ bổ sung giờ cho nháp cũ. Gọi mô hình trích lịch với lược đồ riêng, trả số lượng, tiêu đề và bản xem trước của tối đa tám nháp. Cờ \texttt{saved} và \texttt{google\_events\_created} đều sai.\\\addlinespace[.3em]
+\texttt{update\_calendar\_draft\_time}\par \texttt{draft\_id}: 1--36 ký tự; \texttt{request\_quote}: 2--1.000; \texttt{start\_time}, \texttt{end\_time}: tùy chọn, dạng 24 giờ \texttt{HH:mm}. & Chỉ một thay đổi lịch thành công mỗi lượt, trên nháp được phép chỉnh và không phải lịch cả ngày. Cần ít nhất một giờ từ câu trích trong tin hiện tại; không được điền hai trường từ một mốc. Nếu đủ hai giờ thì kết thúc phải sau bắt đầu. Trả bản xem trước đã sửa, chưa lưu/chưa tạo sự kiện; API giữ mã và phiên bản nháp để ghi có điều kiện.\\\addlinespace[.3em]
+\texttt{compose\_email\_draft}\par \texttt{request\_quote}: 3--1.000; \texttt{recipient\_scope}: \texttt{unspecified} (mặc định) hoặc \texttt{project\_members}; \texttt{to}: mặc định rỗng, tối đa 30 địa chỉ đầu vào; \texttt{subject}: 1--255; \texttt{body}: 1--12.000 ký tự. & Đối chiếu câu trích với tin hiện tại; tiêu đề một dòng và thân không rỗng sau khi bỏ khoảng trắng thừa ở hai đầu. Từng địa chỉ do mô hình điền phải xuất hiện trong tin hiện tại. Backend gộp địa chỉ đã chọn và, nếu có phạm vi thành viên hoặc chọn \texttt{@all} hợp lệ, tra thành viên đúng dự án rồi khử trùng. Trả \texttt{email\_draft\_prepared}, số người nhận và \texttt{sent=false}; giao diện nhận cả nội dung nháp, không phải biên nhận gửi thư.\\
+\end{longtable}\endgroup
+
+\paragraph{Tám tin gần nhất không phải tám lượt hỏi--đáp.} API lấy tối đa 12 bản ghi mới nhất của phiên thuộc dự án từ cơ sở dữ liệu rồi xếp lại theo thời gian. Bộ chạy giữ tối đa tám tin có vai trò người dùng hoặc trợ lý, mỗi tin tối đa 650 ký tự, dưới nhãn dữ liệu lịch sử không đáng tin như chỉ dẫn. Một danh sách \emph{độc lập} chứa tối đa tám nháp gần nhất trong cùng phiên, chưa duyệt, không có sự kiện đang xử lý. Vì vậy mô hình có thể chỉ đúng nháp dù câu tạo nháp đã rơi khỏi cửa sổ lịch sử. Trong ca ``cỡ 8h đi'', kiểm thử cho thấy mô hình nhận các tin đánh số 4 đến 11 trong dãy 0 đến 11, chứ không phải toàn bộ phiên.
+
+Dữ liệu mới của lượt gồm yêu cầu, giờ hiện tại theo múi giờ Việt Nam, công cụ và tài nguyên được người dùng nhắc đến. Danh mục nhận tối đa 30 mã tài nguyên cùng dự án; sau khi mở rộng email thành các PDF kèm theo, giới hạn là 80 nguồn trước khi thêm bản tổng quan ngày. Nếu có, tổng quan của chính dự án đi vào ngữ cảnh với mã bằng chứng riêng. Biên nhận \texttt{daily\_memory} là do backend tạo, không phải lời gọi công cụ. Lịch sử, tổng quan, văn bản PDF và danh sách công cụ được gợi ý đều không cấp quyền đọc lại nguồn ngoài danh mục.
+
+\paragraph{Khi công cụ không thực hiện được yêu cầu.} Ví dụ, một lời gọi soạn thư có địa chỉ do mô hình tự thêm trả mã \texttt{unquoted\_recipient}; bộ chạy trả lý do để mô hình sửa thay vì lặng lẽ bỏ địa chỉ. Giới hạn mỗi lượt là 8 lần gọi mô hình (kể cả lần trích lịch), 12 lần gọi công cụ và 3 lần sửa lỗi cấu trúc hoặc dẫn chứng của câu trả lời. Ngân sách bằng chứng không quá 20.000 ký tự, còn dữ liệu ngữ cảnh tuần tự hóa không quá 34.000 ký tự. Với nhận định dựa vào nguồn, backend yêu cầu cặp mã bằng chứng và mã đoạn trích hợp lệ rồi tự lấy nguyên văn. Kiểm tra được cặp mã không đồng nghĩa nhận định đã diễn giải đúng tài liệu. Chỉ sau khi nhận được câu trả lời cuối hợp lệ, API mới kiểm lại phiên, lưu tin, biên nhận và nháp trong dự án. Từ đó người dùng có thể mở lại bản nháp; chưa có yêu cầu ghi nào tới Google.
+
+\subsection{Sửa giờ trên nháp đã có, không tạo sự kiện}
+Khi người dùng nối tiếp bằng một mốc giờ, tranh chấp không nằm ở việc có gọi được Calendar hay không mà ở việc sửa đúng bản ghi. Hình~\ref{fig:act-calendar-revise} tách lượt sửa nháp khỏi bước duyệt ở Hình~\ref{fig:act-calendar}. Runtime kiểm câu trích, ID và giờ; API dùng phiên bản đã đọc để giữ nguyên ngày, tiêu đề cùng các trường không được sửa. Nếu phiên bản đã thay đổi hoặc đã có thao tác đang hoạt động cho nháp, yêu cầu bị từ chối thay vì ghi đè. Phép thử với giờ trong phản hồi giả không đo năng lực diễn giải giờ mơ hồ.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1cm,y=.68cm,font=\small,actor/.style={draw,rounded corners=2pt,fill=black!5,minimum height=6mm},msg/.style={->,thick},ret/.style={->,dashed},tag/.style={midway,above,font=\footnotesize,fill=white,inner sep=1.2pt}]
+\foreach \x/\t in {0/{Người dùng},3.8/{API chat},8.0/{Runtime và mô hình},13.1/{SQLite}}{\node[actor] at (\x,0) {\t};\draw[densely dotted] (\x,-.45)--(\x,-8.6);}
+\draw[msg] (0,-1)--node[tag]{Bổ sung giờ}(3.8,-1);
+\draw[msg] (3.8,-2)--node[tag]{Đọc tin và nháp có thể sửa}(13.1,-2);
+\draw[msg] (3.8,-3)--node[tag]{Gửi ngữ cảnh}(8,-3);
+\node[draw,fill=white,font=\footnotesize] at (8,-4) {Kiểm câu trích, ID và giờ};
+\draw[ret] (8,-5)--node[tag]{Giờ và revision}(3.8,-5);
+\draw[msg] (3.8,-6)--node[tag]{Ghi có điều kiện sau kết quả chat hợp lệ}(13.1,-6);
+\draw[ret] (13.1,-7)--node[tag]{Tăng phiên bản hoặc từ chối xung đột}(3.8,-7);
+\draw[ret] (3.8,-8)--node[tag]{Nháp hoặc lỗi 409}(0,-8);
+\end{tikzpicture}
+\caption{Tuần tự sửa giờ của nháp lịch từ một lượt chat tiếp nối}\label{fig:act-calendar-revise}
+\end{figure}
+
+\subsection{Điểm xác nhận của Gmail và Google Calendar}
+
+\paragraph{Thư đã duyệt.} Người dùng có thể sửa cả người nhận lẫn nội dung. API gửi kiểm lại nháp thuộc tin trợ lý trong dự án, yêu cầu từ một đến 500 người nhận hợp lệ, tiêu đề một dòng và thân thư không rỗng. Nếu có HTML thì lọc thẻ, thuộc tính và loại liên kết; nếu có tệp mới thì nhận tối đa 20 tệp, tổng không quá 18 MiB. Sau bước kiểm quyền và đọc địa chỉ tài khoản gửi, backend tạo MIME với \texttt{Message-ID} ổn định theo mã tin trợ lý. Hình~\ref{fig:act-gmail} cho thấy vì sao cần lưu lượt gửi \emph{trước} khi gọi Gmail: nếu ứng dụng dừng sau khi Gmail nhận thư, vẫn còn mã để tìm thư thay vì phát lại.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1cm,y=.74cm,font=\small,actor/.style={draw,rounded corners=2pt,fill=black!5,minimum height=6mm},msg/.style={->,thick},ret/.style={->,dashed},tag/.style={midway,above,font=\footnotesize,fill=white,inner sep=1.2pt}]
+\foreach \x/\t in {0/{Người dùng},4.45/{Chat dự án},9.1/{API gửi và SQLite},13.65/{Gmail}}{\node[actor] at (\x,0) {\t};\draw[densely dotted] (\x,-.45)--(\x,-9.2);}
+\draw[msg] (0,-1)--node[tag]{Yêu cầu soạn thư}(4.45,-1);
+\draw[ret] (4.45,-2)--node[tag]{Nháp đã lưu, chưa gửi}(0,-2);
+\draw[msg] (0,-3)--node[tag]{Rà soát, bấm Gửi: nội dung đã chỉnh}(9.1,-3);
+\draw[msg] (9.1,-4)--node[tag]{Kiểm tài khoản gửi}(13.65,-4);
+\draw[ret] (13.65,-4.85)--node[tag]{Địa chỉ gửi}(9.1,-4.85);
+\node[fill=white,draw,rounded corners,inner sep=2pt,font=\footnotesize] at (9.1,-5.6) {Lưu \texttt{sending} và mã thư};
+\draw[msg] (9.1,-6.65)--node[tag]{Gửi MIME một lần}(13.65,-6.65);
+\draw[ret] (13.65,-7.65)--node[tag]{ID thư hoặc lỗi}(9.1,-7.65);
+\draw[ret] (9.1,-8.65)--node[tag]{Hiện kết quả; nếu chưa chắc, chỉ kiểm tra lại}(0,-8.65);
+\end{tikzpicture}
+\caption{Gửi thư từ chat: chỉ hành động duyệt mới gọi API gửi Gmail}\label{fig:act-gmail}
+\end{figure}
+
+Gmail không cam kết gửi lặp mà chỉ tạo một thư. Ứng dụng vì thế không tự thử lại lệnh gửi. Khi có Gmail ID, nó lưu \texttt{sent}; đây là bằng chứng Gmail nhận thao tác, không phải xác nhận người nhận đã đọc. Các phản hồi từ chối HTTP 400, 401, 403, 404 và 413 đưa lượt gửi sang \texttt{failed}, có thể rà soát và duyệt lại. Timeout hoặc lỗi khác được coi là \texttt{uncertain}. Nút kiểm kết quả chỉ tìm trong hộp Đã gửi theo RFC \texttt{Message-ID}; đúng một thư khớp mới đủ để xác nhận. Không thấy thư có thể do chỉ mục Gmail cập nhật chậm. Bấm Gửi lần nữa với cùng mã nháp khi kết quả còn bất định chỉ trả trạng thái đã lưu, không gửi bản sao. Khóa này là mã tin trợ lý đối với nháp chat, khác khóa yêu cầu do client cung cấp ở luồng phản hồi theo phương án.
+
+\paragraph{Lịch đã duyệt.} Mô hình được hướng dẫn giữ giờ kết thúc chưa biết ở trạng thái trống và không biến một hạn chót thành thời lượng cuộc họp. Nháp thiếu thông tin hoặc có độ tin cậy dưới 0,7 được đánh dấu cần xác nhận. Khi duyệt, backend kiểm tiêu đề, ngày, ngày hạn chót nếu đã bật, quy tắc lặp và, với lịch có giờ, kiểm cả hai mốc trong cùng ngày theo múi giờ Việt Nam. Lịch cả ngày dùng khoảng từ đầu ngày tới đầu ngày kế tiếp. Với lần tạo mới, dịch vụ tìm khoảng giao nhau trên lịch chính và các bản ghi cục bộ đang chờ hoặc thuộc hệ cũ. Nếu trùng, trả 409 cùng danh sách để người dùng quyết định; không âm thầm đổi giờ. Kiểm tra dựa trên khoảng thời gian đang duyệt, không phải chứng minh rằng mọi lần lặp tương lai đều rảnh.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1cm,y=.72cm,font=\small,actor/.style={draw,rounded corners=2pt,fill=black!5,minimum height=6mm},msg/.style={->,thick},ret/.style={->,dashed},tag/.style={midway,above,font=\footnotesize,fill=white,inner sep=1.2pt}]
+\foreach \x/\t in {0/{Người duyệt},4.55/{API lịch},9.0/{SQLite},13.3/{Google Calendar}}{\node[actor] at (\x,0) {\t};\draw[densely dotted] (\x,-.45)--(\x,-10.35);}
+\draw[msg] (0,-1)--node[tag]{Duyệt mã nháp, phiên bản}(4.55,-1);
+\draw[msg] (4.55,-2)--node[tag]{Tra nháp, khóa chống trùng}(9.0,-2);
+\draw[msg] (4.55,-3)--node[tag]{Nếu tạo mới: đọc lịch trong khoảng đề nghị}(13.3,-3);
+\draw[ret] (13.3,-3.95)--node[tag]{Kết quả kiểm tra lịch}(4.55,-3.95);
+\draw[msg] (4.55,-4.95)--node[tag]{Lưu pending, ID ổn định}(9.0,-4.95);
+\draw[msg] (4.55,-5.95)--node[tag]{Tra ID; nếu chưa có, chèn cùng ID}(13.3,-5.95);
+\draw[msg] (4.55,-6.95)--node[tag]{Đọc lại sự kiện để so với bản đã duyệt}(13.3,-6.95);
+\draw[ret] (13.3,-7.9)--node[tag]{Nội dung, ID ứng dụng và dự án}(4.55,-7.9);
+\draw[msg] (4.55,-8.9)--node[tag]{Khớp: ghi confirmed}(9.0,-8.9);
+\draw[ret] (4.55,-9.9)--node[tag]{Trạng thái và liên kết nếu có}(0,-9.9);
+\end{tikzpicture}
+\caption{Duyệt nháp lịch: đường thành công khi không vướng xung đột hoặc người dùng đã chấp nhận xung đột}\label{fig:act-calendar}
+\end{figure}
+
+Trong Hình~\ref{fig:act-calendar}, khóa chống trùng được băm từ mã dự án, tiêu đề chuẩn hóa hoa thường và thời điểm bắt đầu. Nếu cùng khóa mà khác nháp hay khác nội dung đã đóng băng, dịch vụ trả 409, không ghi đè. Khi tạo mới, nó tăng phiên bản nháp có điều kiện, lưu \texttt{pending} cùng ID Google lấy từ UUID bản ghi rồi mới gọi dịch vụ ngoài. Google báo ID đã tồn tại không đủ để xác nhận: backend đối chiếu định danh riêng, đọc lại và so ngày giờ, tiêu đề, mô tả, lịch lặp, nhắc việc, hạn chót và định danh ứng dụng/dự án. Nếu ghi hoặc đọc lại bị gián đoạn, người dùng kiểm tra cùng ID. Thao tác kiểm tra có thể trả ``chỉ có cục bộ'', ``không tìm thấy'', ``đã tìm thấy và khớp'' hoặc ``đã thay đổi''; bản thân thao tác này không chèn sự kiện. Phiên bản nháp cũ bị từ chối, nên tải lại bản hiện hành trước khi duyệt lại.
+
+\subsection{Ba vòng đời và giới hạn của việc hoàn tác}
+
+Hình~\ref{fig:act-states} tách trạng thái \emph{lượt gửi thư}, thuộc tính \emph{nháp lịch} và trạng thái \emph{bản ghi sự kiện}. Tên trạng thái tiếng Anh là giá trị do API hoặc cơ sở dữ liệu sử dụng; hàng giữa mô tả tình trạng của nháp suy ra từ phiên bản và liên kết, không phải một enum lưu trên nháp.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,box/.style={draw,rounded corners=2pt,fill=black!4,minimum width=1.8cm,minimum height=6mm,align=center},lab/.style={midway,above,fill=white,inner sep=1pt,font=\footnotesize},arr/.style={->,thick}]
+\node[anchor=west,font=\bfseries] at (-.8,0) {Thư: nháp chat và kết quả gửi};
+\node[box] (d) at (.45,-1) {draft}; \node[box] (s) at (4.4,-1) {sending}; \node[box] (ok) at (12.7,-1) {sent};
+\node[box] (f) at (2.95,-2.65) {failed}; \node[box] (u) at (8.35,-2.65) {uncertain};
+\draw[arr] (d)--node[lab]{duyệt}(s); \draw[arr] (s)--node[lab]{Gmail trả ID}(ok);
+\draw[arr] (s.south) --node[right,font=\footnotesize,pos=.48]{từ chối}(f.north east);
+\draw[arr] (f.north west) to[bend left=35] node[left,font=\footnotesize]{duyệt lại} (s.west);
+\draw[arr] (s.south east)--node[lab,sloped]{mất xác nhận}(u.north west);
+\draw[arr] (u.north east)--node[lab,sloped]{tìm đúng một thư}(ok.south west);
+\draw[gray] (-.8,-3.35)--(13.8,-3.35);
+\node[anchor=west,font=\bfseries] at (-.8,-3.8) {Nháp lịch: bản ghi cục bộ còn tồn tại sau hoàn tác};
+\node[box] (edit) at (1.0,-4.75) {Sửa được}; \node[box] (lock) at (6.3,-4.75) {Tạm khóa sửa}; \node[box] (link) at (12.15,-4.75) {Đã liên kết};
+\draw[arr] (edit)--node[lab]{bắt đầu duyệt}(lock); \draw[arr] (lock)--node[lab]{event khớp}(link);
+\draw[arr] (link.south)--++(0,-.7)-|node[pos=.26,below,font=\footnotesize]{hoàn tác xong: gỡ liên kết, lại sửa được}(edit.south);
+\draw[gray] (-.8,-6.2)--(13.8,-6.2);
+\node[anchor=west,font=\bfseries] at (-.8,-6.7) {Sự kiện: bản ghi thao tác với Google};
+\node[box] (p) at (.75,-7.7) {pending}; \node[box] (c) at (5.0,-7.7) {confirmed}; \node[box] (g) at (9.0,-7.7) {deleting}; \node[box] (z) at (12.95,-7.7) {deleted};
+\draw[arr] (p)--node[lab]{đọc lại khớp}(c); \draw[arr] (c)--node[lab]{hoàn tác}(g); \draw[arr] (g)--node[lab]{đã xóa/vắng}(z);
+\draw[arr] (p.south)--++(0,-.65)-|node[pos=.25,below,font=\footnotesize]{cũng có thể hoàn tác cùng ID khi chưa xác nhận}(g.south);
+\end{tikzpicture}
+\caption{Trạng thái thư, nháp lịch và sự kiện: xóa sự kiện không xóa nháp và không thu hồi email}\label{fig:act-states}
+\end{figure}
+
+Khi hoàn tác, API kiểm sự kiện thuộc dự án và đã có Google ID, ghi \texttt{deleting} trước khi gọi xóa trên lịch chính. Lỗi mạng giữ trạng thái này để thử lại đúng ID; Google trả 404/410 nghĩa là sự kiện đã vắng. Chỉ khi thành công, backend mới bỏ liên kết duyệt, giải phóng khóa băm và đánh dấu \texttt{deleted}. Yêu cầu xóa lặp trên bản ghi đã xóa không tạo tác động mới. Với bản ghi cũ không có Google ID, hệ thống từ chối xóa từ xa thay vì suy đoán bằng tiêu đề. Trong lúc tạo hoặc xóa, khóa trong tiến trình tuần tự hóa các thao tác của máy chủ một chủ sở hữu; đó không phải khóa phân tán. Ràng buộc duy nhất trong SQLite và Google ID đã lưu mới là căn cứ sau khởi động lại.
+
+\paragraph{Quyền tài khoản khác với phê duyệt từng thao tác.} OAuth cấp cho backend các quyền \texttt{gmail.modify}, \texttt{gmail.send}, \texttt{calendar.events} cùng thông tin định danh. Callback kiểm trạng thái yêu cầu, nonce, địa chỉ đã xác minh và tài khoản chủ nếu được cấu hình; phải có đủ quyền và token làm mới. Hai tích hợp dùng thông tin xác thực lưu ở backend. Gửi thư dùng hộp thư \texttt{me}; tạo, kiểm tra và xóa sự kiện dùng lịch \texttt{primary} của tài khoản đang kết nối. Mã dự án giới hạn đối tượng cục bộ, không tự tạo một tài khoản Google riêng cho từng dự án. Mất quyền có thể chặn gửi thư ngay từ bước kiểm tài khoản hoặc chặn duyệt lịch ở bước đọc xung đột; không vì thế mà có thể kết luận tác động trước đó chưa xảy ra.
+
+Có hai giới hạn khi đọc giao diện. Thứ nhất, câu trích khớp chuỗi và giờ hợp lệ chỉ là kiểm tra hình thức: nếu nguồn nói ``8h'' mà không rõ buổi, cả hai cách hiểu có thể vượt qua kiểm tra; nếu phạm vi người nhận do mô hình xác định sai, người dùng vẫn phải sửa thẻ thư trước khi gửi. Thứ hai, quy tắc ``chỉ có liên kết khi đã xác nhận'' áp dụng cho \emph{dữ liệu trả về của nháp}. Kết quả kiểm tra một \emph{sự kiện} có thể chứa liên kết dù nội dung trên Google đã thay đổi. Khi đó cần đọc trạng thái đối soát chứ không lấy sự có mặt của liên kết, tệp iCalendar hoặc một câu trả lời trong chat làm bằng chứng sự kiện vẫn khớp bản đã duyệt.

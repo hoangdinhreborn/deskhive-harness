@@ -1,0 +1,122 @@
+\subsection{Dựng môi trường phát triển}
+DeskHive gồm giao diện React/Vite và dịch vụ FastAPI. SQLite giữ trạng thái nghiệp vụ; thư mục dữ liệu giữ tài liệu gốc, tệp đính kèm và thông tin kết nối Google. Có thể dùng Ollama trên máy hoặc cấu hình một dịch vụ mô hình từ xa. ``Agent'' ở đây chỉ thành phần thực hiện một nghiệp vụ bằng chỉ dẫn, ngữ cảnh và công cụ riêng; không cần khởi chạy một máy chủ mô hình cho mỗi agent.
+
+\subsubsection{Chạy trực tiếp để sửa mã}
+Chuẩn bị Python (ảnh Docker của backend dùng 3.13), Node.js 24 và pnpm 12.15.0. Trong cửa sổ PowerShell thứ nhất, bắt đầu ở thư mục gốc. Tạo \texttt{.env} từ mẫu nếu chưa có rồi cấu hình kết nối cần dùng theo các mục bên dưới:
+\begin{verbatim}
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000 --reload
+\end{verbatim}
+Trên Linux/macOS, dùng \texttt{cp .env.example .env} chỉ khi chưa có tệp đích; sau khi tạo môi trường ảo, dùng \texttt{.venv/bin/python} cho hai lệnh cuối. Trong cửa sổ thứ hai, bắt đầu lại từ thư mục gốc:
+\begin{verbatim}
+cd frontend
+pnpm install --frozen-lockfile
+pnpm exec vite --port 3000 --host 127.0.0.1 --strictPort
+\end{verbatim}
+Mở \url{http://localhost:3000} để vào giao diện. Cố định \texttt{--host 127.0.0.1} vì script \texttt{pnpm dev} trong dự án lắng nghe trên mọi giao diện mạng. Nếu backend dùng địa chỉ khác, đặt \texttt{VITE\_API\_BASE\_URL} trong môi trường của lệnh Vite hoặc tệp \texttt{frontend/.env.local}; Vite chạy trực tiếp không đọc tệp \texttt{.env} ở gốc repository. Trang gốc ở cổng 8000 là dashboard cũ của backend, không phải giao diện React. \texttt{GET /health} chỉ kiểm tra tiến trình HTTP; kết quả tốt không chứng minh Gmail có quyền đọc nhãn hoặc mô hình còn hạn mức.
+
+\subsubsection{Chạy bằng Compose}
+Với Docker Compose v2, chuẩn bị cùng tệp môi trường và cấu hình Google, rồi chạy \texttt{docker compose up --build -d} từ gốc. Kiểm tra bằng \texttt{docker compose ps} và \texttt{docker compose logs -f backend}. Hai dịch vụ xuất cổng 3000 và 8000 trên loopback; thư mục \texttt{data} của repository được gắn vào \texttt{/app/data} để giữ SQLite và tệp khi chạy \texttt{docker compose down}. Compose không khởi chạy Ollama, PostgreSQL hay Qdrant. Từ container, địa chỉ Ollama trên máy chủ là \texttt{host.docker.internal:11434}, không phải loopback của container. Sau khi sửa \texttt{.env} cho backend, chạy lại \texttt{docker compose up -d}; nếu đổi mã nguồn hay \texttt{VITE\_API\_BASE\_URL} của ảnh frontend, dựng lại với \texttt{--build}.
+
+\subsection{Cấu trúc thư mục mã nguồn và đường đi của yêu cầu}\label{app:repository}
+Các đường dẫn mã nguồn và dữ liệu trong phần này được tính từ gốc repository, trừ khi lệnh đã chỉ rõ thư mục làm việc. Dùng cây nguồn để tìm điểm vào trước khi sửa một luồng nghiệp vụ.
+
+\DeskRepositoryTree
+
+\begin{description}
+\item[Giao diện.] \texttt{frontend/src/App.tsx} kiểm tra trạng thái Google rồi chọn màn hình theo \texttt{activeView} trong kho Zustand \texttt{useWorkspaceStore}; danh sách và chi tiết dự án không phải hai URL điều hướng riêng. Nhóm \texttt{components} dựng màn hình, trình xem PDF và thẻ nháp. Các hàm trong \texttt{frontend/src/lib} nối giao diện với API; \texttt{api-client.ts} lấy địa chỉ backend từ \texttt{VITE\_API\_BASE\_URL}, mặc định \texttt{http://localhost:8000}. Khi thao tác lên tài nguyên, truyền đúng ID dự án tại thời điểm mở tài nguyên, không suy ra từ tên dự án hay tên nhãn.
+\item[Điểm vào HTTP.] Trong \texttt{backend/app}, \texttt{main.py} đăng ký router, khởi tạo DB khi ứng dụng khởi động, bật/tắt bộ thăm dò thư theo cấu hình và thu dọn khi dừng. Nhóm \texttt{api} chịu trách nhiệm nhận request, kiểm tra schema, chọn phạm vi và trả mã lỗi; nhóm \texttt{services} thực hiện luồng nhiều bước.
+\item[Xử lý và tích hợp.] Nhóm \texttt{agents} xử lý nhiệm vụ như tóm tắt; \texttt{rag} trích văn bản và chia đoạn; \texttt{llm} chuẩn bị yêu cầu tới mô hình; \texttt{integrations} giao tiếp với Gmail và Calendar. Kết quả từ mô hình phải qua kiểm tra cấu trúc trước khi trở thành dữ liệu hoặc nháp. Không biến chuỗi do mô hình sinh ra thành lệnh gửi thư hay tạo lịch.
+\item[Lưu trữ.] Nhóm \texttt{backend/app/database} khai báo session và bảng SQLAlchemy. Mặc định SQLite ở \texttt{data/assistant.db}; PDF, tệp đính kèm và báo cáo ở các thư mục \texttt{documents}, \texttt{email\_attachments} và \texttt{reports} dưới \texttt{data}. Khởi động tự bổ sung schema và đưa bản ghi chưa có dự án vào ``Dữ liệu cũ''. Trước khi nâng cấp, dừng backend rồi sao lưu cả DB và tệp gốc. Bản ghi PDF lưu đường dẫn tuyệt đối: nếu phục hồi sang gốc khác, kiểm tra trình xem và đường dẫn đã lưu thay vì chỉ xác nhận DB mở được. Sao lưu riêng khóa provider trong \texttt{TOKEN\_ENCRYPTION\_KEY} hoặc \texttt{data/tokens/.master\_key}; mất khóa thì phải nhập lại API key đã mã hóa.
+\end{description}
+
+\subsubsection{Kiểm tra hợp đồng API trước khi sửa}
+Khi cả hai dịch vụ đang chạy, dùng Swagger UI tại \url{http://localhost:8000/docs} hoặc gọi các endpoint chỉ đọc sau từ PowerShell hay shell có curl:
+\begin{verbatim}
+curl.exe -i http://localhost:8000/health
+curl.exe -i http://localhost:8000/api/auth/google/status
+curl.exe -i http://localhost:8000/api/projects
+\end{verbatim}
+Trên Linux/macOS, thay \texttt{curl.exe} bằng \texttt{curl}. Lấy \texttt{id} từ kết quả danh sách rồi thay \texttt{PROJECT-ID} để đối chiếu tài nguyên và lịch của cùng dự án:
+\begin{verbatim}
+curl.exe -i http://localhost:8000/api/projects/PROJECT-ID/resources
+curl.exe -i "http://localhost:8000/api/calendar/events?project_id=PROJECT-ID"
+\end{verbatim}
+Với endpoint mới, khai báo kiểu yêu cầu/phản hồi ở backend, kiểm tra schema Zod ở frontend và giữ nguyên phân biệt giữa JSON, tệp và luồng SSE. Đọc cả mã HTTP lẫn \texttt{detail}: 404 khi không có đối tượng trong phạm vi, 409 khi phiên bản xung đột hoặc nhãn trùng, 422 khi cấu trúc hoặc giá trị đầu vào không hợp lệ. Phản hồi 202 là đã nhận việc, không có nghĩa đã hoàn thành.
+
+\subsubsection{Phạm vi dự án và vòng đời dữ liệu}
+Dùng \texttt{project\_scope} và \texttt{owned\_query} trước khi đọc hoặc cập nhật đối tượng. Với các route phụ thuộc phạm vi này, bỏ query \texttt{project\_id} chỉ truy cập nhóm ``Dữ liệu cũ'', không phải toàn bộ DB. Truy vấn danh sách tổng hợp nhiều dự án là một hợp đồng riêng, ví dụ tham số \texttt{all\_projects} của danh sách sự kiện. Phân biệt phạm vi nghiệp vụ với xác thực: người liên hệ có vai trò nội bộ/khách không được cấp tài khoản đăng nhập bởi trường vai trò.
+
+Tạo dự án qua \texttt{POST /api/projects}: tên 2--80 ký tự, nhãn Gmail có cả ID lẫn tên, email thành viên chuẩn hóa chữ thường và không trùng. Nhãn đã được dự án khác dùng gây lỗi 409. Khi ghi cấu hình, giữ lại quy tắc Inbox nếu người dùng không chỉnh. Khi xóa, \texttt{project\_deletion.py} khóa dự án tạm thời, di chuyển tệp thuộc dự án sang vùng chờ, xóa các bản ghi theo phạm vi rồi dọn tệp. Đây là \emph{xóa vĩnh viễn dữ liệu cục bộ}: endpoint khôi phục trả 410. Không viết tính năng hoàn tác dựa trên mô tả xóa mềm trong tài liệu đời trước. Dịch vụ này không gọi Google để xóa hộp thư hay sự kiện từ xa.
+
+\subsection{Thiết lập kết nối: xác thực Google và nhà cung cấp AI}
+\subsubsection{Kết nối Gmail và Google Calendar bằng OAuth}
+Bật Gmail API và Google Calendar API trên dự án Google Cloud. Đặt JSON client tại đường dẫn do \texttt{GOOGLE\_CREDENTIALS\_PATH} chỉ định (mặc định dùng vùng \texttt{data/tokens}). Với client Web, đăng ký đúng URI dưới đây, kể cả cổng và đường dẫn:
+\begin{verbatim}
+http://localhost:8000/api/auth/google/callback
+\end{verbatim}
+Với client Web, đặt \texttt{GOOGLE\_OAUTH\_REDIRECT\_URI} trùng địa chỉ đã đăng ký. Với client Desktop cục bộ, backend tự dùng callback gốc \url{http://localhost:8000/} ở cùng origin. Đặt \texttt{GOOGLE\_OAUTH\_FRONTEND\_URL} trỏ đúng giao diện (mặc định \url{http://localhost:3000}) và dùng \texttt{localhost} nhất quán khi thử qua trình duyệt. Nếu ứng dụng Google còn ở chế độ Testing, thêm tài khoản vào danh sách người dùng thử.
+
+Mở frontend, chọn \textbf{Tiếp tục với Google} và cấp quyền cho cả Gmail lẫn Calendar. Trình duyệt đi qua \texttt{/api/auth/google/start}; backend kiểm tra cặp state/cookie ở callback, đổi mã bằng PKCE rồi xác minh nonce, tài khoản và quyền đã cấp trước khi lưu token. \texttt{OWNER\_EMAIL} có thể giới hạn tài khoản được nối. Frontend chỉ đọc \texttt{/api/auth/google/status}, không nhận token. Điểm trạng thái đọc hồ sơ token cục bộ, không gọi Google để kiểm tra quyền còn hiệu lực. Phiên chờ được giữ trong một tiến trình và hết hạn sau 10 phút: nếu restart hoặc quá hạn, bắt đầu lại thay vì dùng mã cũ.
+
+\subsubsection{Chọn provider, model và giới hạn dự phòng}
+Provider được lưu ở backend, tách khỏi khóa truy cập và lựa chọn model đang dùng. Khi chưa có bản ghi cấu hình vận hành, có thể khởi tạo qua \texttt{LLM\_BASE\_URL}, \texttt{LLM\_PROTOCOL}, \texttt{LLM\_MODEL}, \texttt{LLM\_API\_KEY\_ENV}; biến cuối chứa \emph{tên biến} giữ khóa. Sau khởi tạo, sửa bằng hộp cài đặt model hoặc API dưới \texttt{/api/llm}, không trông chờ thay đổi biến môi trường ghi đè cấu hình đã lưu.
+\begin{itemize}
+\item Chọn giao thức theo hợp đồng nhà cung cấp: OpenAI Chat dùng \texttt{/chat/completions}, Responses dùng \texttt{/responses}, Anthropic dùng \texttt{/messages}, Ollama dùng \texttt{/api/chat}. Giữ đúng tiền tố URL của proxy; không giả định backend tự thêm \texttt{/v1}.
+\item Lưu API key riêng ở backend hoặc tham chiếu tên biến môi trường; không đặt key trong URL hay biến \texttt{VITE\_*} (được đưa vào mã phía trình duyệt). Khóa riêng được mã hóa; API đọc cấu hình chỉ cần trả dấu hiệu đã có khóa. Phản hồi lỗi xác thực dữ liệu từ API cấu hình không được lặp lại giá trị khóa.
+\item Tải danh sách model là thao tác chủ động, chỉ kiểm tra endpoint liệt kê. Sau đó kiểm tra sinh văn bản với dữ liệu giả không nhạy cảm nếu được phép. Phân biệt lỗi 401/403, sai model/đường dẫn, hết hạn mức và hết bộ nhớ. Dự phòng VRAM chỉ thử model nhẹ đã cấu hình cho lỗi bộ nhớ local, không tự động chuyển sang provider trả phí.
+\end{itemize}
+
+\subsection{Ba luồng cần giữ nguyên ranh giới xác nhận}
+\subsubsection{Tài liệu, trích dẫn và phương án}
+Ở \texttt{POST /api/documents/summarize-pdf}, request là multipart kèm phạm vi dự án. Backend kiểm tra tên tệp, kích thước, nội dung không rỗng và chữ ký PDF; mặc định giới hạn 50 MiB. \texttt{process\_pdf\_context} thực hiện xử lý nặng ngoài vòng lặp bất đồng bộ. Bản tóm tắt có tổng quan, luận điểm, cam kết, hạn chót; lưu cả văn bản theo trang, đoạn chia, dấu hiệu OCR và cảnh báo. Tệp ghi theo ID ngẫu nhiên trong thư mục dự án. Nếu commit DB thất bại, bỏ tệp vừa ghi; nếu riêng bước trích nháp lịch thất bại sau đó, giữ PDF và ghi cảnh báo để người dùng thử lại. Hai lỗi này không thể xử lý bằng cùng một cơ chế rollback.
+
+Khi tinh chỉnh giải pháp, \texttt{solution\_workflow.py} lấy nguồn đã lưu, lịch sử ràng buộc và phiên bản \texttt{revision}. Ví dụ khách bổ sung ``không tăng nhân sự'': giữ ràng buộc cũ không mâu thuẫn, dùng ràng buộc mới nếu xung đột. Backend kiểm tra đầu ra 1--3 phương án và chỉ ghi nếu phiên bản vẫn khớp. Trả 409 nếu một yêu cầu khác đã thay đổi tài nguyên; client nạp lại thay vì gửi đè. Trích dẫn trang giúp người sử dụng đối chiếu, không phải chứng nhận tính đúng đắn của đề xuất.
+
+\subsubsection{Đồng bộ thư khác với phân loại Inbox}
+Đồng bộ dự án nhập thư đã mang nhãn của dự án; bộ phân loại Inbox chọn đích cho thư mới còn trong hộp đến. Không gộp hai chiều này thành thao tác quét toàn bộ Gmail. \texttt{POST /api/emails/sync-jobs} trả 202. Một worker nền dùng chung với bộ thăm dò; yêu cầu lặp cho dự án đang chờ/đang chạy trả trạng thái job hiện có. Client đọc \texttt{/api/emails/sync-jobs/current} trong cùng phạm vi dự án để xem kết quả. Trạng thái job ở bộ nhớ; các thư đã lưu thành công trong DB không biến mất chỉ vì worker dừng.
+
+Mỗi quy tắc Inbox có ít nhất một điều kiện: cụm từ tiêu đề, email chính xác hoặc tên miền chính xác. Có thể kết hợp tiêu đề với một điều kiện người gửi, không dùng đồng thời email và tên miền trong cùng quy tắc. Schema không chấp nhận ký tự đại diện. Bộ phân loại có thể tự chuyển thư khi xác định được một đích hợp lệ; nếu bật AI cục bộ, backend kiểm tra lại thư và danh sách nhãn sau khi mô hình chọn đích, trước khi sửa nhãn Gmail. Khi nhiều dự án cùng phù hợp hoặc không xác định được đích hợp lệ, đưa thư vào danh sách rà soát để người dùng xem trước, chọn nhãn và xác nhận. Khi soạn thư từ chat, lưu nháp trước; thao tác gửi và thao tác kiểm tra kết quả là hai request riêng. Không tự gửi lại khi kết nối mất sau khi Gmail có thể đã nhận yêu cầu.
+
+\subsubsection{Chat, nháp và sự kiện lịch}
+\texttt{/api/chat} và \texttt{/api/chat/stream} dùng chung runtime theo dự án. Với SSE, backend xác minh model, session và ID nguồn trước khi mở stream. Một luồng xử lý riêng mở session DB của nó; hàng đợi chuyển các sự kiện về luồng trả kết quả cho client. Kết thúc bằng \texttt{done} hoặc \texttt{error}; đóng kết nối không có nghĩa nên phát lại request. Kiểm tra lịch sử trước khi thử lại nếu chưa xác nhận được việc lưu.
+
+\begin{enumerate}
+\item Gọi \texttt{/api/calendar/drafts/extract} để lấy nháp từ nguồn. Ngay cả đường tương thích \texttt{extract-and-schedule} cũng chỉ trích nháp, không ghi lịch Google.
+\item Cho phép sửa nháp và gửi phiên bản \texttt{expected\_revision}. Dùng \texttt{/api/calendar/conflicts} để kiểm tra trùng lịch. Nếu người dùng thay đổi thời gian, phải đối chiếu lại trước khi cho phép duyệt.
+\item Chỉ khi người dùng xác nhận mới gửi \texttt{POST /api/calendar/events} với ID nháp và phiên bản. Nếu kết quả từ xa chưa rõ, dùng \texttt{POST /api/calendar/events/\{event\_id\}/verify} để đối chiếu sự kiện đã ghi nhận, không tạo nháp mới để gửi lại. API tải iCalendar chỉ phục vụ sự kiện có trạng thái phù hợp trong đúng dự án; nháp không phải tệp lịch đã xác nhận.
+\end{enumerate}
+
+\subsection{Kiểm thử, phản hồi và bàn giao thay đổi}
+Chạy một nhóm hồi quy trước khi chạy cả bộ. Ví dụ PowerShell từ gốc repository (đã cài phụ thuộc backend):
+\begin{verbatim}
+$env:PYTHONPATH = (Resolve-Path backend).Path
+$python = '.\backend\.venv\Scripts\python.exe'
+& $python -m pytest backend/tests/test_projects.py -q
+& $python -m pytest backend/tests -q
+\end{verbatim}
+Trên Linux/macOS, chạy \texttt{PYTHONPATH="\$PWD/backend" backend/.venv/bin/python} kèm đối số \texttt{-m pytest backend/tests -q}. Từ thư mục \texttt{frontend}, chạy \texttt{pnpm lint} (kiểm tra kiểu TypeScript) rồi \texttt{pnpm build} (kiểm tra bản dựng Vite).
+
+\texttt{backend/tests/conftest.py} chuyển sang DB và thư mục tạm, đặt rỗng các biến bí mật Google trong tiến trình thử, tắt poller và dùng lịch local. Giả lập dịch vụ ngoài cho cả đường thành công lẫn lỗi; không dùng Gmail thật trong bộ test. Ngoài ca thuận, thử tài nguyên khác dự án (404), bản nháp cũ (409), payload thiếu (422), lỗi sau tác động từ xa và gián đoạn trước khi ghi DB. Kiểm tra bản ghi/tệp được tạo hay giữ nguyên đúng dự kiến, không chỉ mã HTTP. Các script smoke có thể thao tác với Gmail/Calendar thật; chỉ dùng tài khoản thử và xác nhận đích trước khi chạy.
+
+Cấu hình thu thập phản hồi theo dự án khác với việc huấn luyện. Route \texttt{/api/feedback/train-dpo} xuất tập cặp ưu tiên nhưng tự tính dãy loss mô phỏng; không dùng loss này làm bằng chứng đã tối ưu trọng số. Phần GRPO trong \texttt{training/scripts} có đường kiểm tra reward riêng bằng \texttt{--test\_rewards} và đường dùng trainer với các phụ thuộc huấn luyện. Muốn báo cáo cải thiện cần lưu cấu hình, dữ liệu đã khử nhận dạng, checkpoint thực và kết quả trên tập đánh giá tách biệt. Không đưa thư khách hàng hay PDF nội bộ vào tập huấn luyện chỉ vì ứng dụng đọc được chúng.
+
+Trước bàn giao, ghi rõ nghiệp vụ nào phụ thuộc Google, nghiệp vụ nào gửi văn bản tới provider, thao tác nào cần xác nhận và ca kiểm thử nào thực sự đã chạy. Khi sửa hợp đồng API, đối chiếu đồng thời router, schema phía trình duyệt, trạng thái hiển thị và test: lỗi từ provider phải hiện như lỗi, không xuất hiện như một câu trả lời thành công.
+
+\subsection{Bảo mật và xử lý sự cố}
+\subsubsection{Ranh giới của bản chạy cục bộ}
+Bản chạy này dành cho một chủ máy. Màn hình Google kiểm tra kết nối backend; nó không cấp phiên xác thực riêng cho từng người gọi API. \texttt{project\_id} phân tách dữ liệu nghiệp vụ, không cấp quyền người dùng, và CORS hiện không giới hạn origin. Giữ các cổng dịch vụ trên loopback; không mở cổng qua router hoặc proxy công khai. Triển khai dùng chung cần thiết kế xác thực, phân quyền theo người dùng, giới hạn origin và bảo vệ đường truyền trước khi triển khai.
+
+OAuth lưu token Gmail và Calendar dưới dạng JSON trên máy; cơ chế Fernet mô tả ở trên dành cho khóa provider do ứng dụng lưu, không mặc định mã hóa các JSON OAuth. Nút đăng xuất chỉ khóa giao diện cục bộ, không thu hồi quyền Google và không dừng đồng bộ nền. Khi cần ngắt quyền, dừng backend, thu hồi quyền trong tài khoản Google và xử lý token đã lưu theo chính sách của máy. Không đưa \texttt{.env}, khóa mã hóa, token, mã callback, PDF thật hoặc nội dung email vào Git, log hoặc fixture. Proxy đứng trước backend cũng không được lưu query callback. Với provider từ xa, chỉ gửi dữ liệu công việc khi chính sách cho phép.
+
+\subsubsection{Chẩn đoán theo triệu chứng}
+\begin{description}
+\item[Không mở được ứng dụng.] Kiểm tra cổng 3000 và 8000, rồi gọi \texttt{/health}. Nếu backend trả 200 nhưng trình duyệt báo lỗi kết nối, so sánh URL request trong tab Network với \texttt{VITE\_API\_BASE\_URL}, sau đó khởi động lại Vite hoặc dựng lại ảnh frontend nếu đã đổi biến này.
+\item[Google từ chối hoặc quay về trang đăng nhập.] Với lỗi lệch redirect, so sánh URI ở Google Cloud, cấu hình backend và kiểu client trong JSON. Với lỗi phiên, mở lại từ nút đăng nhập trên cùng trình duyệt; với lỗi quyền, kiểm tra Test users, tài khoản chủ máy, các quyền Gmail/Calendar và quyền ghi thư mục token. Không xóa token cũ như bước thử đầu tiên.
+\item[Không thấy thư hoặc dữ liệu dự án.] Đối chiếu ID dự án, nhãn Gmail thực tế và trạng thái job; thư chưa có nhãn dự án cần đi qua Inbox hoặc được gắn nhãn trước. HTTP 404 khi đang ở dự án khác không phải dấu hiệu mất dữ liệu. Nếu chưa muốn poller chạm Gmail khi tái hiện, dùng môi trường thử riêng và đặt \texttt{EMAIL\_POLLER\_ENABLED=false} trước khi chạy.
+\item[PDF không đọc được hoặc không mở lại được.] Kiểm tra giới hạn kích thước/trang và quyền đọc tệp gốc đã lưu. Với bản scan chỉ có ảnh, xem cờ và cảnh báo OCR; bật \texttt{PDF\_OCR\_ENABLED} sau khi cài thêm Pillow, pytesseract, Tesseract và dữ liệu ngôn ngữ \texttt{vie+eng}; các phụ thuộc OCR bổ sung không nằm trong bộ cài mặc định. Sau khi phục hồi, kiểm tra các đường dẫn tuyệt đối trong bản ghi.
+\item[Mô hình không sinh câu trả lời.] Kiểm tra giao thức, tiền tố URL, ID model và tín hiệu lỗi thực tế. Ollama đang chạy không chứng minh model đã được tải. Khi chạy Compose, kiểm tra đường từ container đến máy chủ. Timeout sau lệnh gửi thư hoặc ghi lịch phải được đối chiếu qua đường kiểm tra xác nhận, không tự gửi hoặc tạo lại.
+\end{description}

@@ -1,0 +1,143 @@
+% Bổ sung vào cuối mục 3, trước section 4; không tự đổi số mục.
+% Các mã Ixx tra trong research/evidence-ingest.md (main 861b59a7).
+\subsection{Quyết định nào làm một thư trở thành tài nguyên?}
+\label{subsec:ingest-routing}
+Một thông báo Inbox ghi nhận một thư trong hộp thư của tài khoản; nó chưa phải tài nguyên email của dự án. Ngay cả khi mô hình phân loại chọn đúng nhãn, nội dung và PDF chỉ được nhập trong lượt đồng bộ riêng. Hình~\ref{fig:ingest-route} tách hai thời điểm này.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[box/.style={draw,rounded corners,align=center,text width=4.45cm,minimum height=.85cm,font=\small},edge/.style={->,thick}]
+\node[box] (h) at (-3,0) {Lịch sử Gmail hoặc quét phục hồi};
+\node[box] (m) at (-3,-1.45) {Lưu thông báo đủ điều kiện; kiểm metadata, nhãn, luật};
+\node[box] (a) at (3,-1.45) {AI cục bộ nếu được bật; nếu không chắc: chờ chọn tay};
+\node[box] (l) at (-3,-3.45) {Ghi nhận nhãn có sẵn hoặc xác nhận lần chuyển nhãn};
+\node[box] (p) at (-3,-5.05) {Ghi yêu cầu đồng bộ dự án cùng giao dịch};
+\node[box] (s) at (3,-5.05) {Worker đọc nhãn, lưu thư và PDF rồi phân tích};
+\draw[edge] (h)--(m);
+\draw[edge] (m)--node[above,font=\scriptsize,align=center]{không\\khớp} (a);
+\draw[edge] (m)--node[left,font=\scriptsize]{đích rõ} (l);
+\draw[edge] (a.south) |- node[pos=.25,right,font=\scriptsize]{đích đã kiểm lại} (l.east);
+\draw[edge] (l)--node[right,font=\scriptsize]{chỉ nhãn liên kết dự án} (p);
+\draw[edge] (p)--(s);
+\end{tikzpicture}
+\caption{Định tuyến ở cấp hộp thư và nhập liệu ở cấp dự án. Nhánh chờ chọn tay không tự ghi Gmail.}\label{fig:ingest-route}
+\end{figure}
+
+Khi bật theo dõi, hệ thống chỉ lấy \texttt{historyId} làm mốc, không nhập ngược toàn bộ Inbox. Nó phân trang các sự kiện thêm thư hoặc thêm nhãn INBOX, gộp các ID trùng rồi đọc metadata (From, Subject, nhãn, thời điểm và mã lịch sử). Nếu đọc metadata lỗi, mốc không tiến. Khi Gmail trả 404 do mốc hết hiệu lực, nó chỉ tìm các thư \emph{còn trong Inbox}, từ thời điểm muộn hơn giữa lúc bật và mốc kiểm tra trước trừ 48 giờ. Thư đã lưu trữ ở ngoài Inbox không được bảo đảm phục hồi.
+
+\begin{table}[htbp]\centering\small
+\caption{Thứ tự quyết định tự động cho thư; không dùng AI để phân xử hai dự án cùng khớp.}\label{tab:ingest-order}
+\ReportTableWidth{2}
+\begin{tabular}{@{}P{0.26}P{0.74}@{}}
+\toprule
+\textbf{Bước} & \textbf{Điều kiện và kết quả}\\\midrule
+1. Điều kiện đầu vào & Bỏ qua thư mới không còn INBOX, do chính tài khoản gửi, hoặc mang SENT, DRAFT, SPAM, TRASH. Bản ghi ghi dở được đối soát riêng, không phát lại lệnh ghi.\\
+2. Nhãn người dùng & Một nhãn hợp lệ có sẵn: đánh dấu \texttt{labeled}, không sửa Gmail. Nhãn lạ, nhiều nhãn, hoặc nhãn dự án có chủ sở hữu không rõ: chờ duyệt.\\
+3. Luật tường minh & Gom \emph{tất cả} dự án có ít nhất một luật khớp. Một dự án với nhãn đã xác minh: có thể chuyển; nhiều dự án hoặc không xác minh được nhãn: chờ duyệt.\\
+4. Thành viên & Chỉ khi tập trên rỗng: tìm dự án theo địa chỉ người gửi là thành viên. Cũng đòi một đích hợp lệ; không ưu tiên dự án đầu danh sách.\\
+5. AI hoặc duyệt tay & Khi cả hai tập trên rỗng: AI cần được bật và có tập nhãn hợp lệ. AI không đạt điều kiện: chờ người dùng chọn. Nhãn được chọn có thể không thuộc dự án.\\\bottomrule
+\end{tabular}\end{table}
+
+\paragraph{Cách đọc luật trong Bảng~\ref{tab:ingest-order}.}
+Một luật có ít nhất một điều kiện: địa chỉ gửi \emph{hoặc} miền gửi, có thể kèm cụm từ tiêu đề; cũng được chỉ xét tiêu đề. Các điều kiện trong một luật kết hợp bằng AND, nhiều luật của cùng dự án bằng OR. Chuỗi được chuẩn hóa Unicode NFKC, bỏ khoảng trắng hai đầu rồi \texttt{casefold}; miền được mã thành IDNA ASCII. Không bỏ dấu tiếng Việt, không khớp wildcard. Ví dụ, luật miền \texttt{example.com} kèm cụm ``báo cáo'' khớp thư từ \texttt{a@example.com} có tiêu đề ``BÁO CÁO quý'', nhưng không khớp \texttt{a@sub.example.com}. Email/miền/cụm tiêu đề có giới hạn lần lượt 255/253/180 ký tự, tối đa 30 luật/dự án. Danh mục định tuyến còn kiểm ID \emph{và} tên nhãn ứng với đúng một chủ sở hữu; ID nhãn không dùng chung giữa các tài khoản.
+
+\paragraph{AI được thấy gì, và khi nào được dùng kết quả?}
+Tác vụ riêng lấy tối đa ba thông báo chờ mỗi lượt. Đầu vào gồm tối đa 300 ký tự tiêu đề, 1.000 ký tự snippet và ID/tên của 1–24 nhãn ứng viên (tên tối đa 128 ký tự), không gồm người gửi, toàn thân thư hay PDF. Classifier chỉ dùng model đang chọn đủ điều kiện local; không tự chuyển provider khi lỗi. Nó kiểm IP loopback/LAN, không theo redirect/proxy; với Ollama còn kiểm manifest bộ trọng số. Gặp mẫu chỉ dẫn đáng ngờ thì không suy luận. Phản hồi JSON phải có ID thuộc tập ứng viên, confidence ít nhất 0,90 và 1–3 trích đoạn đúng trường subject/snippet. Mỗi đoạn dài 8–160 ký tự, sau chuẩn hóa vẫn dài ít nhất 8 và có ít nhất hai cụm chữ/số. Đây là kiểm tra sự hiện diện của câu trích, không phải phép đo xác suất chọn đúng nhãn. Lượt gọi giới hạn 12 giây (kết nối 3 giây), 64 KiB phản hồi, tối đa 256 token đầu ra và 4.096 token ngữ cảnh. Sau suy luận, tác vụ kiểm lại tài khoản, model, metadata, luật và ứng viên trước khi chuyển.
+
+\paragraph{Xác nhận thay đổi và chuyển việc sang đồng bộ.}
+Trước khi gọi Gmail, dịch vụ đã commit đích dự kiến với \texttt{uncertain/applying}. Lệnh chỉ thêm nhãn đích và bỏ INBOX; không xóa thư, không bỏ UNREAD. Dịch vụ chỉ xác nhận khi tập nhãn phản hồi phù hợp. Nếu phản hồi mất, lượt sau đối soát: đã có đúng nhãn và rời Inbox thì hoàn tất, chưa rõ thì để người dùng xử lý, không tự gửi lại lệnh. Với đích thuộc dự án, hoàn tất định tuyến và đặt \texttt{inbox\_sync\_requested\_at} cùng một commit.
+
+Lượt đồng bộ dự án đọc cả thư đã đọc trên nhãn, từng trang 20 thư, đến khi hết cursor. Nếu tắt Inbox routing, còn có nguồn INBOX giới hạn người gửi là thành viên: mã không tự gắn nhãn khi thư đã có nhãn dự án khác hoặc thành viên thuộc nhiều dự án. Trong nhánh nhập nhãn, việc tìm nhãn dùng ID \emph{hoặc} tên, khác kiểm tra đồng thời của catalog định tuyến. Khóa duy nhất (dự án, nguồn, ID thư phía nhà cung cấp) chặn nhập trùng. Email mới và PDF gốc được lưu trước suy luận; worker nhận hàng \texttt{queued}, chuyển \texttt{processing}, sau đó \texttt{processed} hoặc \texttt{error}. Hàng lỗi không tự suy luận lại; đường retry riêng nhận hàng lỗi. Tác vụ chỉ tạo nháp, không gửi thư hay lập sự kiện đã xác nhận.
+
+\paragraph{Vì sao không xóa cờ đồng bộ vô điều kiện?}
+Dispatcher dự án, poll Inbox và tác vụ AI có lịch riêng (mặc định mỗi phút). Khoảng đồng bộ dự án mặc định 60 phút, cho đặt 30–720; cờ yêu cầu mới bỏ qua thời gian chờ. Worker trong tiến trình gộp yêu cầu khi dự án đã chờ/đang chạy. Đoạn dưới là phép so sánh và cập nhật có điều kiện (CAS), nguyên văn từ \path{backend/app/services/email_sync_jobs.py}, dòng 74–86.
+\begingroup\scriptsize
+\begin{verbatim}
+def _sync_project_job(db, project_id, *, progress=None):
+    requested = db.scalar(select(ProjectRecord.inbox_sync_requested_at).where(ProjectRecord.id == project_id))
+    db.rollback()
+    result = sync_project_emails(db, project_id, limit=20, progress=progress)
+    # Inference errors do not make already imported metadata eligible for another
+    # automatic analysis. Persistence errors keep the Inbox import wake-up live.
+    if requested is not None and not any(error.get("step") == "save" for error in result.get("errors", [])):
+        db.execute(update(ProjectRecord).where(
+            ProjectRecord.id == project_id,
+            ProjectRecord.inbox_sync_requested_at == requested,
+        ).values(inbox_sync_requested_at=None))
+        db.commit()
+    return result
+\end{verbatim}
+\endgroup
+Nếu worker đọc mốc A và một phiên khác ghi B trong khi worker đang chạy, điều kiện bằng A không còn đúng nên B vẫn còn cho lượt kế. Lỗi ở bước lưu cũng giữ mốc; lỗi ở bước phân tích không buộc nhập lại thư đã lưu. Ca thử dùng hai session kiểm cả ba tình huống.
+
+\subsection{Nguồn theo trang, bản tóm tắt và phiên bản phương án}
+\label{subsec:ingest-source}
+Hai đường nhập dùng chung bộ trích xuất nhưng khác đơn vị phân tích: upload tạo bản tóm tắt của \emph{một PDF}; đính kèm thư đóng góp chứng cứ vào bản phân tích của \emph{cả email}. Bảng~\ref{tab:ingest-budget} ghi giá trị mặc định, không phải thông số của một lần chạy hoặc giới hạn chính xác của tokenizer.
+
+\begin{table}[htbp]\centering\small
+\caption{Tham số của bộ đọc PDF và chia ngữ cảnh.}\label{tab:ingest-budget}
+\ReportTableWidth{2}
+\begin{tabular}{@{}P{0.45}P{0.55}@{}}
+\toprule
+\textbf{Khóa cấu hình} & \textbf{Mặc định và cách sử dụng}\\\midrule
+\texttt{PDF\_MAX\_SIZE\_MB} & 50 MiB; upload đọc nhiều nhất giới hạn cộng một byte để phát hiện quá cỡ.\\
+\texttt{PDF\_MAX\_PAGES} & 1.000 trang; không nhận PDF 0 trang.\\
+\texttt{PDF\_OCR\_ENABLED} & Tắt; khi bật, thử OCR cho từng trang dưới 30 ký tự sau làm sạch.\\
+\texttt{PDF\_CHUNK\_TOKENS} & 2.500 token ước lượng, ít nhất 128, không vượt ngưỡng map/reduce.\\
+\texttt{PDF\_CHUNK\_OVERLAP\_TOKENS} & 200; không âm và nhỏ hơn kích thước chunk.\\
+\texttt{PDF\_MAP\_REDUCE\_}\allowbreak\texttt{THRESHOLD\_TOKENS} & 3.500 (ít nhất 128); bằng ngưỡng vẫn dùng nhánh tóm tắt trực tiếp.\\\bottomrule
+\end{tabular}\end{table}
+
+Upload kiểm đuôi PDF và chữ ký ở byte đầu; loader dùng chung chấp nhận chữ ký trong 1.024 byte đầu. PyMuPDF lấy chữ, bỏ dòng trống, đánh số trang từ 1. Cờ bản quét dựa trên \emph{trung bình} dưới 30 ký tự trước OCR, khác với điều kiện OCR của từng trang. OCR thử ảnh 150 dpi với Tesseract tiếng Việt và tiếng Anh; chỉ thay text trang khi có kết quả. Vì vậy có số trang hoặc có cờ OCR không có nghĩa là mọi trang đều đọc được. Upload không có text thì lỗi thay vì lưu tóm tắt rỗng; với thư, chỉ cần một PDF không đọc được hoặc thiếu attachment là việc phân tích toàn thư dừng và nội dung đã nhận được giữ lại.
+
+Chunk dùng ước lượng $\lceil 1{,}3\,n\rceil$ với $n$ là số từ tách theo khoảng trắng. Khi có dấu trang, thuật toán cắt trên nội dung, lắp lại tiêu đề trang cho từng mảnh rồi thu ngắn cửa sổ nếu cả nhãn lẫn chữ vượt ngân sách. Đuôi cửa sổ trước được dùng lại nhưng vị trí đầu phải tiến. Một chunk bắc qua trang 2 và 3 có thể mang \texttt{page\_number=2} và \texttt{page\_numbers=[2,3]}; chỉ giữ số đầu sẽ mất nguồn của nửa sau. Bản ghi upload lưu trang/chunk cùng PDF, toàn văn và kết quả sau khi summary thành công. Agent không truy vấn kho vector để tạo summary ở đường này: nó nhận toàn văn đã gắn dấu trang, nếu dài thì tự chia lại.
+
+\paragraph{Đầu ra nào có cấu trúc?}
+PDF ngắn đi thẳng tới mô hình. PDF dài được tóm tắt tuần tự từng chunk (prompt yêu cầu tối đa 12 ý), sau đó gộp các ghi chú, bỏ ý trùng do overlap; nếu vẫn quá ngưỡng thì tiếp tục rút gọn, báo lỗi khi không thu ngắn được. Kết quả cuối là Markdown bốn tiêu đề, được parser tách thành trường tổng quan và ba mảng; thiếu tiêu đề trong phản hồi không rỗng thì lỗi. Trái lại, email đưa thân thư, người gửi, thời điểm và trang của từng PDF \emph{kèm tên tệp} vào cùng context; mô hình trả JSON theo schema, có thể thêm urgency, phương án và nháp lịch. Khi context dài, dịch vụ giữ tiêu đề thư riêng và gộp các ghi chú dữ kiện theo ngân sách còn lại của model; không đủ ngân sách thì dừng.
+
+Đây là JSON minh họa \emph{bốn trường nghiệp vụ trích từ phản hồi POST summary}, không phải output thô của mô hình hay toàn bộ response. Ví dụ giả định trang 1 ghi đúng câu ``Cần kiểm tra phụ lục trước khi ký'' và không nêu người nhận việc hoặc hạn chót. API còn có tên tệp, số trang, Markdown, cờ OCR/map-reduce, cảnh báo và các trang. Không nên suy từ JSON này rằng GET danh sách trả đủ mọi trường của POST.
+\begin{verbatim}
+{
+  "executive_summary": "Cần kiểm tra phụ lục trước khi ký.",
+  "key_points": ["Kiểm tra phụ lục là điều kiện trước khi ký."],
+  "commitments": [],
+  "deadlines": []
+}
+\end{verbatim}
+
+\paragraph{Tinh chỉnh phương án của một tài nguyên.}
+Yêu cầu mang revision đã xem và ràng buộc mới (tối đa 2.000 ký tự). Dịch vụ tìm đúng dự án và tài nguyên; trả 404 nếu không tìm thấy, 409 nếu email chưa phân tích xong hoặc revision đã cũ. Ràng buộc không rỗng chỉ được thêm nếu khác mục cuối, tối đa 20 mục. Đầu vào ưu tiên các trang đã lưu, sau mới tới toàn văn rồi Markdown đối với tài liệu. Prompt yêu cầu dùng ràng buộc mới hơn nếu mâu thuẫn; khi chưa đủ dữ kiện thì ghi giả định hoặc câu hỏi thay vì bịa số liệu. Cửa sổ đã biết phải trừ phần output, chỉ dẫn, lịch sử và dự phòng; budget nguồn dưới 256 token bị từ chối. Kết quả chỉ là đề xuất.
+
+JSON sau minh họa \emph{đầu ra được chấp nhận từ mô hình} cho yêu cầu giữ nguyên lịch ký, chưa có ID. Schema cấm trường thừa, đòi 1–3 phương án, mỗi trường Markdown từ 1 đến 12.000 ký tự; việc có ưu, nhược điểm cụ thể là yêu cầu của prompt, không phải phép kiểm khả thi. Server gán UUID cho từng option và trả lại cả \texttt{resource\_id}, \texttt{constraint\_history}, \texttt{solution\_revision} sau commit.
+\begin{verbatim}
+{
+  "solution_options": [{
+    "title_markdown": "Kiểm tra phụ lục trước buổi ký.",
+    "pros_cons_markdown": "**Ưu điểm**: Giữ lịch. **Nhược điểm**: Cần người rà."
+}]
+}
+\end{verbatim}
+Dịch vụ giải phóng giao dịch trước suy luận; khi model trả về, nó kiểm schema rồi cập nhật theo cả project, resource và revision cũ (thêm điều kiện \texttt{processed} nếu là email). Nếu không cập nhật đúng một hàng, trả 409 và rollback; không có tình trạng lịch sử mới đi cùng options cũ trong giao dịch này. Đây là CAS trên phiên bản phương án, khác CAS trên timestamp đánh thức worker. API đề xuất độc lập \path{/api/solutions/propose} cũng khác: nhận mô tả vấn đề, trả báo cáo nguyên nhân và ba cấp ngắn/trung/dài, không phải danh sách option có revision.
+
+Đoạn CAS thứ hai, nguyên văn từ \path{backend/app/services/solution_workflow.py}, dòng 88–98:
+\begingroup\scriptsize
+\begin{verbatim}
+    try:
+        require_project(db, project_id)
+        query = owned_query(db, record_model, project_id).filter_by(id=resource_id, solution_revision=req.revision)
+        if record_model is EmailProcessedRecord:
+            query = query.filter_by(status="processed")
+        if query.update(values, synchronize_session=False) != 1:
+            raise HTTPException(409, "Tài nguyên đã thay đổi trong lúc đề xuất. Tải lại để xem kết quả mới nhất.")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+\end{verbatim}
+\endgroup
+
+\paragraph{Giới hạn của định tuyến và nhập tài liệu.}
+\begin{itemize}
+\item Thư đã có nhãn được ghi nhận mà không buộc rời Inbox. Nếu tắt định tuyến, tập thư nhập còn có thể gồm thư trong Inbox khớp thành viên, không chỉ thư đã mang nhãn. Khi mất phản hồi từ Gmail, cần đọc lại metadata để biết thay đổi đã được áp dụng hay chưa.
+\item Một lượt xử lý có thể trích văn bản một lần nhưng chia đoạn ở nhiều bước; PDF đính kèm là đầu vào phân tích thư, không nhất thiết có bản tóm tắt riêng. Dữ liệu cũ có thể chỉ giữ Markdown hoặc bản tóm tắt thay vì văn bản theo trang. Giới hạn một đến ba phương án được thực thi chặt khi tinh chỉnh; lược đồ phân tích email ban đầu vẫn cho phép tối đa năm.
+\item Phép thử trên PDF chỉ có hình kiểm cảnh báo khi gọi tác nhân trực tiếp, không phải phản hồi HTTP của đường tải lên. Phép thử tách các phần tóm tắt và các ca phân loại thư dùng dữ liệu dựng để kiểm cấu trúc, quyết định và giới hạn đầu vào. Chúng không đo chất lượng OCR, độ chính xác phân loại ngoài thực tế hay tính khả thi của phương án.
+\end{itemize}

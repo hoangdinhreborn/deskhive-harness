@@ -1,0 +1,69 @@
+Bảng~\ref{tab:environment-full} kiểm kê các biến do mã ứng dụng đọc hoặc cấu hình triển khai cấp. Ba giá trị ở cột giữa theo thứ tự \textbf{mã / mẫu / Compose}: mặc định khi không đặt biến, giá trị trong \texttt{.env.example}, rồi giá trị Compose \emph{ấn định riêng}. Dấu $=$ nghĩa là giống mặc định mã; ``vắng'' nghĩa là không có dòng đó trong mẫu; ``kế'' nghĩa là Compose không ghi đè: backend lấy từ \texttt{env\_file:.env}, thiếu thì dùng mặc định mã. ``Rỗng'' khác với ``vắng''. Mức nhạy ghi ngay sau tên: \textbf{B} = bí mật, \textbf{R} = thông tin riêng hoặc nội bộ (không phải khóa), \textbf{T} = cấu hình thông thường.
+
+Backend tìm gốc dựa trên vị trí mã và sự tồn tại của \texttt{data} hoặc \texttt{.env}; \texttt{load\_dotenv} không ghi đè biến tiến trình. Pydantic đọc tệp gốc nếu có, nếu không dùng tên tương đối \texttt{.env}; bỏ qua khóa lạ. Khi \texttt{APP\_ENV=test} đã có trong môi trường tiến trình, cả hai đường nạp tệp đều tắt. Các đường dẫn tương đối qua \texttt{resolve\_path} được ghép với gốc tìm được.
+
+{\small
+\newcommand{\envrow}[4]{\path{#1} (\textbf{#2}) & #3 & #4\\}
+\ReportTableWidth{3}
+\begin{longtable}[l]{@{}P{0.34}P{0.25}P{0.41}@{}}
+\caption{Biến cấu hình theo nguồn giá trị và mức nhạy}\label{tab:environment-full}\\
+\toprule
+\textbf{Tên (mức)} & \textbf{Mã / mẫu / Compose} & \textbf{Ý nghĩa khi vận hành}\\\midrule\endfirsthead
+\multicolumn{3}{@{}l@{}}{\small Bảng~\ref{tab:environment-full} (tiếp theo)}\\
+\toprule
+\textbf{Tên (mức)} & \textbf{Mã / mẫu / Compose} & \textbf{Ý nghĩa (tiếp)}\\\midrule\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+\envrow{APP_NAME}{T}{deskhive-harness / $=$ / $=$}{Tên ứng dụng trong API trạng thái.}
+\envrow{APP_ENV}{T}{development / $=$ / kế}{Chế độ chạy; giá trị test trong môi trường tiến trình tắt đọc dotenv.}
+\envrow{OWNER_NAME}{R}{Chủ máy / vắng / kế}{Tên hiển thị; nếu để mặc định, ưu tiên tên từ hồ sơ Google khi có.}
+\envrow{OWNER_EMAIL}{R}{rỗng / vắng / kế}{Gợi ý và giới hạn tài khoản Google; rỗng thì không khóa vào một email.}
+\envrow{EMAIL_POLLER_ENABLED}{T}{true / vắng / kế}{Bật tiến trình đồng bộ nền khi khởi động backend.}
+\envrow{EMAIL_POLL_INTERVAL_MINUTES}{T}{5 / $=$ / kế}{Giá trị khai báo; dispatcher đang chạy mỗi phút và xét kỳ đồng bộ theo dự án, không đọc biến này.}
+\envrow{DATABASE_URL}{R}{\path{sqlite:///./data/assistant.db} / $=$ / $=$}{URL kho nghiệp vụ. Nếu thay bằng DSN chứa mật khẩu thì toàn bộ DSN là bí mật.}
+\envrow{OLLAMA_BASE_URL}{R}{\url{http://localhost:11434} / $=$ / xem phải}{Compose: \url{http://host.docker.internal:11434}; đầu cuối khi không đặt URL LLM riêng.}
+\envrow{OLLAMA_MODEL}{T}{deepseek-r1:8b / $=$ / kế}{Tên mô hình để khởi tạo cấu hình Ollama; không tự tải trọng số.}
+\envrow{OLLAMA_TIMEOUT}{T}{180.0 / $=$ / kế}{Số giây chờ suy luận khi không có timeout ưu tiên cao hơn.}
+\envrow{LLM_BASE_URL}{R}{rỗng / $=$ / kế}{Đầu cuối provider tùy chọn khi chưa có bản ghi runtime. Rỗng: chọn nhánh Ollama.}
+\envrow{LLM_MODEL}{T}{rỗng / $=$ / kế}{ID model khởi tạo cho URL riêng; không tự chọn model nếu ID trống.}
+\envrow{LLM_PROTOCOL}{T}{openai-chat / $=$ / kế}{Giao thức URL riêng: openai-chat, openai-responses, anthropic-messages hoặc ollama-native. Nhánh Ollama dùng ollama-native.}
+\envrow{LLM_API_KEY_ENV}{R}{rỗng / $=$ / kế}{Tên biến chứa key của provider, không phải giá trị key. Rỗng nếu không dùng biến môi trường để xác thực.}
+\envrow{CUSTOM_LLM_API_KEY}{B}{không đặt / rỗng / kế}{Tên ví dụ; adapter đọc biến mang tên trong provider khi tạo header. Có thể chọn tên hợp lệ khác.}
+\envrow{LLM_TIMEOUT}{T}{None / vắng / kế}{Giây chờ cho lời gọi mô hình; khi không đặt dùng \path{OLLAMA_TIMEOUT}, trừ lúc lời gọi chỉ rõ timeout riêng.}
+\envrow{LLM_LOOPBACK_HOST}{R}{rỗng / vắng / xem phải}{Compose: \texttt{host.docker.internal}. Adapter đổi host loopback sang gateway; classifier cũng xét gateway khi nhận diện provider cục bộ.}
+\envrow{ALLOWED_SENDERS}{R}{danh sách rỗng / rỗng / kế}{Địa chỉ gửi phân cách dấu phẩy, chuẩn hóa thường và bỏ khoảng trắng. Không giới hạn khi rỗng; không phải danh sách tài khoản được đăng nhập.}
+\envrow{GMAIL_LABEL}{R}{INBOX / $=$ / kế}{Nhãn mặc định ở API đọc thư khi yêu cầu không cấp nhãn; khác nhãn riêng đã gắn vào dự án.}
+\envrow{GMAIL_API_TIMEOUT}{T}{30 / vắng / kế}{Timeout HTTP Gmail, từ 1 đến 300 giây.}
+\envrow{CALENDAR_API_TIMEOUT}{T}{30 / vắng / kế}{Timeout HTTP Calendar, từ 1 đến 300 giây.}
+\envrow{CALENDAR_PROVIDER}{T}{google / $=$ / kế}{Nhánh tích hợp lịch cục bộ chọn google hoặc local (ICS); không thay đổi bộ scope bắt buộc của login Web.}
+\envrow{CALENDAR_DEFAULT_REMINDER_MINUTES}{T}{30 / $=$ / kế}{Nhắc trước sự kiện khi tích hợp không nhận giá trị riêng; workflow dự án dùng cấu hình dự án.}
+\envrow{CALENDAR_TIMEZONE}{T}{\path{Asia/Ho_Chi_Minh} / $=$ / kế}{Tên múi giờ khai báo; tích hợp lịch đang dùng giờ Việt Nam cố định. Không coi đổi biến là đổi múi giờ của mọi luồng.}
+\envrow{GOOGLE_CREDENTIALS_PATH}{R}{xem phải / $=$ / kế}{\path{data/tokens/google_credentials.json}: đường dẫn JSON client; nội dung có secret.}
+\envrow{GOOGLE_GMAIL_TOKEN_PATH}{R}{xem phải / $=$ / kế}{\path{data/tokens/google_gmail_token.json}: đường dẫn token Gmail, nội dung bí mật.}
+\envrow{GOOGLE_CALENDAR_TOKEN_PATH}{R}{xem phải / $=$ / kế}{\path{data/tokens/google_calendar_token.json}: đường dẫn token Calendar, nội dung bí mật.}
+\envrow{GOOGLE_OAUTH_PORT}{T}{0 / $=$ / kế}{Cổng callback cho script Desktop tương tác, 0 là chọn cổng trống; không đổi callback của UI.}
+\envrow{GOOGLE_OAUTH_REDIRECT_URI}{R}{xem phải / $=$ / kế}{\url{http://localhost:8000/api/auth/google/callback}: callback nhận mã của client Web.}
+\envrow{GOOGLE_OAUTH_FRONTEND_URL}{R}{xem phải / $=$ / kế}{\url{http://localhost:3000}: đưa trình duyệt về UI sau trao đổi.}
+\envrow{GOOGLE_CLIENT_ID}{R}{rỗng / $=$ / kế}{Mã định danh client OAuth để tạo credentials/token từ thành phần rời; tự nó không phải mật khẩu.}
+\envrow{GOOGLE_CLIENT_SECRET}{B}{rỗng / $=$ / kế}{Bí mật của OAuth client. Không đưa vào mã frontend hoặc ảnh chụp màn hình.}
+\envrow{GOOGLE_PROJECT_ID}{R}{rỗng / $=$ / kế}{Mã dự án Cloud khi tạo JSON client; nếu trống, builder Gmail dùng deskhive-harness, Calendar dùng local-ai-assistant.}
+\envrow{GOOGLE_GMAIL_REFRESH_TOKEN}{B}{rỗng / $=$ / kế}{Khôi phục token Gmail khi chưa có tệp: cần thêm client ID và secret.}
+\envrow{GOOGLE_CALENDAR_REFRESH_TOKEN}{B}{rỗng / $=$ / kế}{Khôi phục token Calendar khi chưa có tệp: cần thêm client ID và secret.}
+\envrow{GOOGLE_CREDENTIALS_JSON}{B}{rỗng / vắng / kế}{Toàn bộ client JSON; dùng khi thiếu credentials thay vì ghép từ các trường rời.}
+\envrow{GOOGLE_GMAIL_TOKEN_JSON}{B}{rỗng / vắng / kế}{JSON token Gmail nguyên bộ; ưu tiên hơn tạo từ refresh token khi thiếu tệp.}
+\envrow{GOOGLE_CALENDAR_TOKEN_JSON}{B}{rỗng / vắng / kế}{JSON token Calendar nguyên bộ; ưu tiên hơn tạo từ refresh token khi thiếu tệp.}
+\envrow{TOKEN_ENCRYPTION_KEY}{B}{không đặt / rỗng / kế}{Khóa Fernet hoặc vật liệu dẫn xuất khóa cho bí mật provider; nếu không dùng được, đọc/tạo \path{data/tokens/.master_key}. Không mã hóa JSON OAuth.}
+\envrow{PDF_MAX_SIZE_MB}{T}{50 / $=$ / kế}{Giới hạn kích thước PDF; mã tính theo bội của 1.048.576 byte.}
+\envrow{PDF_MAX_PAGES}{T}{1000 / $=$ / kế}{Giới hạn số trang cho bộ đọc PDF.}
+\envrow{PDF_OCR_ENABLED}{T}{false / $=$ / kế}{Cho phép thử OCR với trang ít chữ; còn cần engine OCR khả dụng, không bảo đảm trích xuất được.}
+\envrow{PDF_MAP_REDUCE_THRESHOLD_TOKENS}{T}{3500 / vắng / kế}{Ngưỡng token chuyển sang xử lý từng phần; tối thiểu 128.}
+\envrow{PDF_CHUNK_TOKENS}{T}{2500 / vắng / kế}{Ngân sách token một đoạn, từ 128 và không lớn hơn ngưỡng trên.}
+\envrow{PDF_CHUNK_OVERLAP_TOKENS}{T}{200 / vắng / kế}{Số token chồng lấn giữa hai đoạn; không âm và nhỏ hơn kích thước đoạn.}
+\envrow{VITE_API_BASE_URL}{T}{xem phải / vắng / build}{Frontend mặc định \url{http://localhost:8000}; Compose truyền build arg cùng fallback nếu biến trống hoặc thiếu. Giá trị công khai trong bundle.}
+\envrow{BASE_URL}{T}{/ / vắng / không cấp}{Built-in của Vite theo base của ứng dụng; dùng định vị PDFium WASM. Không phải khóa dotenv tùy chỉnh.}
+\envrow{OLLAMA_HOST}{R}{ngoài ứng dụng / vắng / không cấp}{Địa chỉ lắng nghe của dịch vụ Ollama trên host; README gợi ý \texttt{0.0.0.0:11434} cho Linux khi cần tiếp nhận kết nối Docker.}
+\end{longtable}}
+
+\paragraph{Mặc định thực tế không phải biến môi trường.} Dự án mới chưa có nhãn Gmail, chưa có luật Inbox; chu kỳ đồng bộ mặc định là 60 phút (cho cấu hình 30--720), nhắc lịch trước 30 phút và thu phản hồi RL bật. Theo dõi mailbox Inbox và phân loại AI ban đầu đều tắt. Nếu đã có runtime trong DB, đổi biến khởi tạo provider không thay mô hình đã chọn; dùng UI để chỉnh. Model mới mặc định hỗ trợ văn bản, không mặc định hỗ trợ ảnh, suy luận chuyên biệt hay đã tinh chỉnh RL; kích thước ngữ cảnh và giới hạn đầu ra có thể chưa khai báo.
+
+\paragraph{Huấn luyện là tiến trình riêng.} Script GRPO không nạp \texttt{.env} hay YAML: chạy từ gốc kho, đọc hai bộ JSONL lịch và phương án. CLI mặc định dùng \path{deepseek-ai/DeepSeek-R1-Distill-Qwen-8B}, 3 epoch, đầu ra \path{./training/outputs/grpo_deepseek_r1}. Script đặt tải 4-bit, bf16, bốn mẫu mỗi prompt, giới hạn 1024/2048 token đầu vào/đầu ra, nhiệt độ 0.7, tốc độ học $5\times10^{-6}$, batch 1 và tích lũy gradient 4. YAML liệt kê bảy module LoRA, còn trainer thực sự chỉ chọn bốn phép chiếu attention. Trình xuất chỉ ghi \texttt{Modelfile} tham chiếu GGUF và in lệnh nhập Ollama; không có quá trình huấn luyện hoặc tự đăng ký model nào trong Compose.

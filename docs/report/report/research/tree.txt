@@ -1,0 +1,110 @@
+├── .env.example
+├── .gitignore
+├── README.md
+├── backend
+│   ├── .dockerignore
+│   ├── Dockerfile
+│   ├── app
+│   │   ├── __init__.py
+│   │   ├── agents
+│   │   ├── api
+│   │   ├── config.py
+│   │   ├── database
+│   │   ├── integrations
+│   │   ├── llm
+│   │   ├── main.py
+│   │   ├── rag
+│   │   ├── schemas
+│   │   ├── security
+│   │   ├── services
+│   │   └── static
+│   ├── data
+│   │   ├── assistant.db
+│   │   └── calendar
+│   ├── requirements.txt
+│   ├── scripts
+│   │   ├── smoke_test_email.py
+│   │   ├── smoke_test_gmail_send.py
+│   │   └── smoke_test_google_calendar.py
+│   └── tests
+│       ├── __init__.py
+│       ├── conftest.py
+│       ├── test_agents_and_api.py
+│       ├── test_calendar_extraction.py
+│       ├── test_calendar_providers.py
+│       ├── test_calendar_service.py
+│       ├── test_chat_attachments.py
+│       ├── test_chat_calendar_followup.py
+│       ├── test_chat_email_draft.py
+│       ├── test_chat_sessions.py
+│       ├── test_email_folders_and_digest.py
+│       ├── test_email_polling.py
+│       ├── test_feedback.py
+│       ├── test_gmail_inbox_preview.py
+│       ├── test_gmail_send.py
+│       ├── test_inbox_classifier.py
+│       ├── test_inbox_project_integration.py
+│       ├── test_inbox_routing.py
+│       ├── test_pagination_and_views.py
+│       ├── test_pdf_loader.py
+│       ├── test_projects.py
+│       ├── test_summary_solution_agents.py
+│       └── test_tasks_and_notifications.py
+├── data
+│   ├── documents
+│   │   └── .gitkeep
+│   └── processed
+│       └── .gitkeep
+├── docker-compose.yml
+├── docs
+│   ├── DEVELOPER_GUIDE.md
+│   ├── OAUTH_SETUP.md
+│   ├── ORAL_DEFENSE_GUIDE.md
+│   ├── USER_GUIDE.md
+│   ├── coding-standard.md
+│   └── google-oauth.md
+├── frontend
+│   ├── .dockerignore
+│   ├── .env.example
+│   ├── .gitignore
+│   ├── Dockerfile
+│   ├── components.json
+│   ├── docs
+│   │   ├── design-token.json
+│   │   └── layout-spec.yaml
+│   ├── index.html
+│   ├── nginx.conf
+│   ├── package.json
+│   ├── pnpm-lock.yaml
+│   ├── pnpm-workspace.yaml
+│   ├── public
+│   │   └── assets
+│   ├── src
+│   │   ├── App.tsx
+│   │   ├── assets
+│   │   ├── components
+│   │   ├── data
+│   │   ├── index.css
+│   │   ├── lib
+│   │   ├── main.tsx
+│   │   ├── store
+│   │   ├── types
+│   │   └── utils
+│   ├── tsconfig.json
+│   └── vite.config.ts
+└── training
+    ├── configs
+    │   ├── .gitkeep
+    │   └── grpo_config.yaml
+    ├── datasets
+    │   ├── .gitkeep
+    │   ├── calendar_rl_dataset.jsonl
+    │   ├── dpo_train.jsonl
+    │   └── solution_rl_dataset.jsonl
+    ├── outputs
+    │   └── .gitkeep
+    └── scripts
+        ├── .gitkeep
+        ├── export_to_ollama.py
+        ├── reward_functions.py
+        └── train_rl_grpo.py

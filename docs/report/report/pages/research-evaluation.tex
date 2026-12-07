@@ -1,0 +1,94 @@
+\subsection{Giá trị và giới hạn của chứng cứ đánh giá}\label{sec:research-evaluation}
+
+\subsubsection{Phạm vi của kết quả đã ghi nhận}
+
+Đánh giá DeskHive cần trả lời ba câu hỏi khác nhau: hệ thống có giữ đúng phạm vi dự án và trạng thái nghiệp vụ không; nội dung do mô hình sinh có đúng nguồn và đủ dùng không; thao tác được duyệt có thực sự tạo đúng kết quả bên ngoài ứng dụng không. Một kiểm tra đối với bản ghi SQLite có thể trả lời câu hỏi thứ nhất trong điều kiện đã dựng, nhưng không tự trả lời hai câu còn lại.
+
+Kiểm kê ở Bảng~\ref{tab:tests-summary} có 144 ca thiết kế từ 113 hàm thuộc 21 mô-đun. Lần chạy mặc định dừng ở khâu thu thập. Lần chạy cho phép tiếp tục ghi nhận 137 ca có kết quả: 124 đạt và 13 không đạt; bảy ca còn lại thuộc cùng một mô-đun không thu thập được. Do đó, 124 trên 137 là tỷ lệ đạt \emph{của các ca đã chạy ở lần đó}, không phải tỷ lệ đạt của toàn bộ bộ ca và càng không phải độ chính xác của mô hình. Mục~\ref{sec:retest} ghi môi trường và thời gian chạy. Nhật ký tóm tắt có 261 cảnh báo ở lần thứ hai, nhưng không đủ chi tiết để phân loại chúng hay diễn giải thời gian chạy thành độ trễ nghiệp vụ.
+
+Đây là kết quả trên một bản nguồn cố định, với kho SQLite tạm và đường dẫn xác thực cô lập, tiến trình thăm dò nền bị tắt, lịch ở chế độ cục bộ và nhiều phản hồi mô hình hoặc Google được dựng trước. Không tìm thấy bộ ca riêng về thao tác frontend hoặc chất lượng huấn luyện trong phạm vi cây nguồn khảo sát. Riêng các ảnh ở Hình~\ref{fig:ui-capture-source} và Hình~\ref{fig:ui-capture-calendar} là quan sát trình duyệt trên dữ liệu minh họa và phản hồi API giả lập, không phải nghiệm thu từ đầu đến cuối. Ba kịch bản thăm dò nhanh (quét thư EML, gửi Gmail, tạo rồi xóa lịch Google) nằm ngoài con số 144; nguồn khảo sát có định nghĩa kịch bản nhưng không có kết quả chạy kèm theo. Một số kiểm tra trong các kịch bản đó chỉ in cảnh báo, nên ngay cả khi có mã thoát thành công cũng cần xem đối tượng đã được xác nhận hay chưa.
+
+\subsubsection{Phân loại điểm không đạt theo vị trí dừng}
+
+Bảng~\ref{tab:eval-failures} xếp mỗi ca theo \emph{điểm dừng đầu tiên quan sát được}; các nhận xét tách sự kiện trong nhật ký khỏi cách giải thích khi đối chiếu thiết kế. Một ca có thể kiểm nhiều bất biến, nhưng không được coi các điều kiện sau điểm dừng là đã chạy.
+
+\begingroup\small
+\ReportTableWidth{3}
+\begin{longtable}[l]{@{}P{0.22}P{0.32}P{0.46}@{}}
+\caption{Mười ba ca không đạt: tín hiệu ghi nhận và giới hạn kết luận}\label{tab:eval-failures}\\
+\toprule
+\textbf{Nhóm} & \textbf{Ca và điểm dừng} & \textbf{Điều có thể kết luận}\\ \midrule
+\endfirsthead
+\multicolumn{3}{@{}l@{}}{\small Bảng~\ref{tab:eval-failures} (tiếp theo)}\\
+\toprule
+\textbf{Nhóm} & \textbf{Ca và điểm dừng} & \textbf{Điều có thể kết luận}\\ \midrule
+\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+Dựng phép thử (3) & Lưu lịch sử chat: không thay được bộ điều phối cũ. & Dừng trước lượt hỏi thử; chưa đo lưu lịch sử nhiều lượt.\\
+& Chống xử lý thư lặp: không thay được cấu hình của bộ thăm dò cũ. & Chưa chạy hai vòng như thiết kế; chưa đo chống xử lý lặp theo đường đó.\\
+& Chat theo nguồn dự án: không thay được điểm gọi mô hình cũ. & Chưa kiểm được ngữ cảnh, việc không phát sinh hành động hay lưu lời đáp của ca này.\\ \addlinespace
+Hợp đồng API (4) & Danh sách thư mục: 401 thay cho 200. & Lần chạy không có thông tin xác thực Gmail; tuyến hiện yêu cầu xác thực. Chưa kiểm được nhánh có quyền.\\
+& Tài nguyên dự án: có thêm trường tổng quan ngày với giá trị rỗng. & So sánh chính xác toàn bộ đối tượng thất bại; các kiểm tra chặn đọc đã đứng trước điểm dừng, còn nhánh chat và khôi phục chưa tới.\\
+& Duyệt lịch: 422 vì thiếu mã nháp và phiên bản. & Đầu vào dùng dạng tạo trực tiếp cũ; chưa tới kiểm nhắc mặc định, chống trùng hay phạm vi dự án.\\
+& Lịch sắp tới: chỉ có danh sách rỗng, thiếu trường đếm. & Điều kiện đầu tiên không khớp dạng phản hồi hiện tại; bản ghi dựng thiếu liên kết dự án. Chưa thể suy ra lỗi nhắc lịch trên trình duyệt.\\ \addlinespace
+Đầu ra trích lịch (2) & Hẹn mơ hồ: danh sách cần xác nhận rỗng thay vì một mục. & Đã qua điều kiện trích được một mục và không đặt lịch. Cần đánh giá cách nháp thể hiện sự mơ hồ, không dùng danh sách cũ làm đại diện.\\
+& Mô phỏng đặt lịch: danh sách lịch mô phỏng rỗng thay vì một mục. & Đường trích hiện chỉ tạo dữ liệu nháp. Ca dừng trước kiểm đường dẫn ICS rỗng; phép thử đó cũng không kiểm trực tiếp tệp trên đĩa.\\ \addlinespace
+Kết quả Gmail/PDF (2) & Gửi Gmail: kết quả thiếu nhãn \texttt{SENT} dù phản hồi giả có nhãn. & Lớp chuyển tiếp chỉ giữ định danh thư và chuỗi thư; cần xác định hợp đồng về nhãn. Không chứng minh gửi thất bại; các kiểm tra nội dung MIME của ca chưa tới.\\
+& Tải PDF: 502 thay 200; phản hồi giả chỉ có hai trong bốn phần cần có. & Hệ thống từ chối cấu trúc thiếu. Chưa tới kiểm lưu byte, tên tệp và chặn tải tệp qua dự án khác trong ca này.\\ \addlinespace
+Dữ liệu và phạm vi (2) & Phân trang lịch: tổng 0 thay 5. & Năm bản ghi được chèn trực tiếp, không gắn dự án; truy vấn hiện lọc theo dự án. Không tách được sai lệch dữ liệu dựng khỏi phép đo phân trang bằng ca này.\\
+& Dùng lại nhãn sau khi xóa dự án: 201 thay 409. & Ca giả định xóa mềm để hoàn tác; ứng dụng hiện xóa vĩnh viễn. Kiểm xung đột với dự án còn tồn tại và giữ tên, thành viên sau cập nhật bị từ chối đã qua trước đó.\\
+\end{longtable}\endgroup
+
+\textbf{Lỗi thu thập, tính riêng.} Mô-đun nhập một hàm ghép quy tắc thư mục không còn được cung cấp ở vị trí cũ. Bảy ca chưa chạy bao gồm đọc mức khẩn, nhận dạng danh mục, ghép quy tắc, quản lý quy tắc qua API, tóm tắt PDF đính kèm, tổng hợp ngày và xuất PDF, lưu rồi đọc lại kết quả phân tích. Đây là một chướng ngại ở cấp mô-đun, không phải bảy phép kiểm cho kết quả sai. Cũng không thể đổi các ca lỗi vì hợp đồng cũ thành ca đạt bằng cách bỏ kỳ vọng: yêu cầu còn hiệu lực, như cô lập dự án và không ghi ngoài ý định, vẫn phải có phép thử thay thế.
+
+\subsubsection{Kịch bản xuyên lớp và phần đã được kiểm}
+
+Các kịch bản dưới đây đối chiếu trạng thái ở điểm vào, trạng thái lưu và, khi có, dấu vết độc lập ở dịch vụ ngoài. Những phần đã chạy là các đoạn của chuỗi trong lần chạy cô lập; phần nghiệm thu nối cả chuỗi chưa có kết quả.
+
+\paragraph{Inbox, đồng bộ dự án và PDF đính kèm.} Trong các ca đã đạt với Gmail giả, một lần ghi nhãn thành công nhưng mất phản hồi được đối soát bằng phiên cơ sở dữ liệu mới, không gọi ghi nhãn lần hai. Ca riêng cho thấy tín hiệu mới đến giữa chừng không mất sau lần đồng bộ cũ và nhập theo nhãn không tự sửa lại nhãn. Chưa có chứng cứ đi hết Hình~\ref{fig:ingest-route} trên Gmail thật: từ đúng một nhãn đích, đến đúng một bản thư và tệp trong dự án, rồi mở đúng trang trích. Biến thể có hai dự án cùng khớp phải giữ thư để rà soát, không được tạo tài nguyên ở đích tùy ý.
+
+\paragraph{PDF và chat có căn cứ.} Các ca đọc, chia trang và phân tích phản hồi mẫu đã chạy; ca tải PDF qua API mang chứng cứ dở dang như Bảng~\ref{tab:eval-failures}. Kịch bản nghiệm thu nối PDF gốc, văn bản theo trang, câu trả lời và trình xem: hai dự án có tệp cùng tên nhưng một ngày bàn giao khác nhau; chỉ nguồn được chọn mới được dùng hoặc mở. Với mục nằm qua ranh giới hai trang cần chỉ đúng các trang liên quan; với câu không có đáp án, cần nêu thiếu căn cứ. Đây là phép thử cả truy xuất, diễn giải và hiển thị, không chỉ mở được liên kết (Mục~\ref{subsec:ingest-source}).
+
+\paragraph{Chat, soạn và gửi thư.} Ca đạt dùng mô hình giả để thử phạm vi thành viên và lưu nháp chưa gửi. Các biến thể gửi đã duyệt qua Gmail giả kiểm nội dung đã sửa, việc chỉ gọi gửi một lần và trạng thái chưa rõ rồi được đối soát; ca dùng yêu cầu tải tệp kiểm byte vào thư nhưng không gọi API đọc lại lịch sử ở chính ca đó. Kịch bản còn thiếu nối giao diện và Gmail thật theo Hình~\ref{fig:act-gmail}: bản đã duyệt, bản ở mục thư đã gửi và bản hộp thư đích phải thống nhất về người nhận, nội dung, tệp và chuỗi thư nếu là trả lời. Kết quả chưa rõ không cho phép tuyên bố đã gửi hoặc tự gửi lại.
+
+\paragraph{Chat, nháp lịch và nhắc lịch.} Ca đạt đưa 12 tin vào kho, kiểm tra tám tin gần nhất vào ngữ cảnh, giữ đúng một nháp cùng định danh và tăng phiên bản từ 1 lên 2 khi đổi giờ; mốc giờ cụ thể do mô hình giả trả. Kịch bản nghiệm thu theo Hình~\ref{fig:act-calendar-revise}, Hình~\ref{fig:act-calendar} và Hình~\ref{fig:ui-remind} còn phải chứng minh không tạo lịch trước duyệt, không ghi đè khi hai cửa sổ sửa khác nhau, chỉ có một sự kiện đúng giờ sau đối soát và thông báo trong tab hiện đúng lần xuất hiện. Giờ mơ hồ phải được làm rõ hoặc giữ dưới dạng nháp thiếu trường; không coi thiếu thông báo khi tab đóng là lỗi của cơ chế nhắc trong tab.
+
+\subsubsection{Rubric chất lượng nội dung và thao tác (đề xuất)}
+
+Đơn vị chấm là một đầu ra gắn với một yêu cầu và bộ nguồn đã cố định: một bản tóm tắt PDF, một lượt chat, một thư hoặc một nháp lịch. Với mỗi tiêu chí áp dụng, chấm \textbf{2} nếu đúng, đủ và đối chiếu được; \textbf{1} nếu thiếu hoặc cần chỉnh nhẹ nhưng không đổi quyết định nghiệp vụ; \textbf{0} nếu sai trọng yếu, không có căn cứ hoặc không dùng được. Đánh dấu không áp dụng nếu tiêu chí thực sự không có trong ca; bỏ sót thông tin cần có không được chuyển thành không áp dụng. Từ chối đúng vì thiếu chứng cứ có thể đạt điểm 2 ở ca được thiết kế để không có đáp án.
+
+\begingroup\small
+\ReportTableWidth{3}
+\begin{longtable}[l]{@{}P{0.13}P{0.50}P{0.37}@{}}
+\caption{Tiêu chí chấm, đối chiếu và lỗi nghiêm trọng theo loại đầu ra}\label{tab:eval-rubric}\\
+\toprule
+\textbf{Loại} & \textbf{Tiêu chí chấm độc lập} & \textbf{Lỗi chặn nghiệm thu}\\ \midrule
+\endfirsthead
+\multicolumn{3}{@{}l@{}}{\small Bảng~\ref{tab:eval-rubric} (tiếp theo)}\\
+\toprule
+\textbf{Loại} & \textbf{Tiêu chí chấm độc lập} & \textbf{Lỗi chặn nghiệm thu}\\ \midrule
+\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+PDF & Độ đủ bốn phần; độ bao phủ ý chuẩn (nhất là hạn và cam kết); mức độ trung thành của từng nhận định; đúng tệp, đúng trang và đoạn thực sự hỗ trợ nhận định. So với chú giải theo trang, không chỉ so với tóm tắt mẫu. & Bịa hoặc bỏ sót hạn/cam kết trọng yếu; dẫn sai trang làm sai căn cứ quyết định; báo đã đọc nội dung của bản quét không trích được chữ.\\
+Chat & Trả đúng câu hỏi và nhất quán qua lượt; dẫn nguồn thuộc phạm vi; phân biệt suy luận với dữ kiện; nói rõ khi nguồn không đủ hay mâu thuẫn; phản ánh đúng trạng thái thao tác đã lưu. & Dùng dữ liệu ngoài dự án; nhận định trọng yếu không có nguồn; báo đã gửi hoặc đã đặt lịch khi mới có nháp hoặc chưa rõ kết quả.\\
+Email & Đúng người nhận và chuỗi thư; đúng mục đích, dữ kiện và giọng điệu; bản thu được khớp với bản đã duyệt về nội dung, tệp và liên kết. Ở ca phân loại thư, đối chiếu thêm nhóm, mức khẩn, nhãn dự án hoặc quyết định giữ lại. & Gửi khi chưa duyệt, sai người nhận, sai tệp, gửi trùng; tự định tuyến một thư không có đích rõ trong ca yêu cầu rà soát.\\
+Calendar & Đúng loại hẹn hoặc hạn, ngày/giờ, múi giờ, thời lượng và nhắc; biết giữ phần chưa rõ; tôn trọng phiên bản nháp và xung đột; đọc lại đúng sự kiện sau duyệt. & Bịa giờ hoặc đổi ngày có hậu quả, đặt khi chưa duyệt, ghi đè nháp mới, tạo trùng hay khẳng định xác nhận khi chưa kiểm chứng.\\
+\end{longtable}\endgroup
+
+Khi tổng hợp nội dung, báo riêng số nhận định có nguồn hỗ trợ trên số nhận định cần nguồn, số hạn đúng trên số hạn chuẩn, số trích dẫn đúng tệp và trang trên số trích dẫn chấm được. Các ca không dẫn khi cần nguồn phải xuất hiện trong chỉ số về nhận định, không biến mất nhờ mẫu số của chỉ số về trang. Với thư và lịch, báo riêng số đầu ra đúng toàn bộ trường trọng yếu và số lỗi nghiêm trọng, không bù trừ bằng điểm trình bày. Hai người chấm độc lập theo đáp án chốt trước, ghi bất đồng trước khi thống nhất; báo số ca chấm được và số ca thiếu chứng cứ, không quy điểm chưa đo thành 0 hay điểm tối đa.
+
+\subsubsection{Đe dọa giá trị và kế hoạch nghiệm thu}
+
+\textbf{Giá trị nội tại và khả năng lặp lại.} Bộ ca có chuẩn kỳ vọng khác thời điểm với triển khai, dữ liệu dựng đôi khi không gắn dự án và kho tạm chung của bộ không đồng nghĩa kho mới cho từng ca. Vì vậy một lần không đạt có thể do cách dựng, kỳ vọng hoặc hành vi thực thi. Khi chạy đối chứng, cần cố định phiên bản nguồn, gói, cấu hình, mô hình và mốc giờ; tách kiểm tra riêng lẻ với chạy cả bộ, báo rõ ca không thu thập được, ca bị chặn và thay đổi so với mốc.
+
+\textbf{Giá trị đo lường.} Đúng lược đồ, có trích dẫn hoặc có biên nhận cục bộ không đo mức trung thành nội dung hay xác nhận từ Google. Đặc biệt, một liên kết mở đúng trang chưa chứng minh trang đó hỗ trợ kết luận; việc mô hình ghi độ tin cậy cao cũng không đủ để chấm dự đoán đúng. Cần đối chiếu nhận định với nguồn độc lập và đối chiếu trạng thái ghi với đối tượng đọc lại từ dịch vụ ngoài.
+
+\textbf{Khả năng khái quát.} Dữ liệu dựng và một môi trường Windows không đại diện cho PDF tiếng Việt đa dạng, OCR, cách diễn đạt thời gian tương đối, các trình duyệt, nhà cung cấp mô hình hay mạng gián đoạn; càng không chứng minh cách ly nhiều người dùng trên máy chủ dùng chung. Nhiều câu hỏi về cùng một PDF cũng không tương đương nhiều tài liệu độc lập: khi tổng hợp cần ghi số tài liệu gốc và số yêu cầu, không dùng số lượt làm cỡ mẫu tài liệu. Không có tập giữ lại để quy lợi ích cho huấn luyện. Các giới hạn thực thi ở Mục~\ref{sec:limitations} là điều kiện xác định phạm vi đánh giá, không phải kết quả đo thay thế.
+
+\textbf{Nghiệm thu đề xuất, chưa thực hiện.} Trước tiên, đối soát đủ 144 ca của mốc khảo sát với danh mục sẽ chạy lại; ghi riêng những ca được cập nhật hoặc thay thế vì hợp đồng đã đổi. Cần có lần chạy thu thập đầy đủ và không còn ca không đạt chưa được giải trình đối với các yêu cầu còn hiệu lực. Kế tiếp, thử các chuỗi xuyên lớp trên dự án và tài khoản thử chuyên biệt, dùng tài liệu và địa chỉ kiểm soát được. Đối chiếu quyền OAuth và đối tượng đọc lại theo tài liệu của Google~\cite{oauth,gmail,calendar}; ghi cùng một mã ca cho đầu vào, trạng thái từng bước, đối tượng đọc lại và kết quả giao diện. Lặp trường hợp mất phản hồi, từ chối quyền và thao tác đồng thời; với chặn gửi/đặt chưa duyệt phải quan sát cả việc không xuất hiện bản ghi bên ngoài.
+
+Cuối cùng, dùng tập giữ lại tách khỏi ví dụ minh họa hoặc chỉnh mô hình: PDF số, PDF quét và PDF trộn có bảng/điều khoản qua trang; câu hỏi trả lời được, thiếu hoặc mâu thuẫn nguồn; thư nhiều người nhận, nhiều tệp; lịch tương đối, cả ngày, qua nửa đêm và chưa rõ múi giờ. Chốt trước số ca theo từng nhóm, đáp án, số lần lặp và tiêu chí đạt; ghi tỷ lệ theo nhóm cùng tử số/mẫu số và số ca chưa đo.
+
+Điều kiện chặn đề xuất là không quan sát thấy lỗi nghiêm trọng trong các ca bắt buộc và có đủ dấu vết ở cả hai phía của mỗi thao tác ghi. Với chất lượng nội dung, có thể chốt trước tiêu chí thí điểm theo từng nhóm: ít nhất 90\% đầu ra có điểm 2 ở mọi tiêu chí trọng yếu được chỉ định trước cho ca đó, phần còn lại phải được phân tích theo loại lỗi. Đây là ngưỡng đề xuất, không phải tỷ lệ đã đo; nếu số mẫu ít, trình bày cả số ca và phân bố điểm thay vì chỉ nêu phần trăm. Một ca thiếu dấu vết chưa được nghiệm thu, và đạt trên tập đã công bố không phải cam kết hệ thống không bao giờ mắc lỗi.

@@ -1,0 +1,141 @@
+% Nội dung đặt ngay dưới tiêu đề Phụ lục B. Cần longtable và hyperref.
+Mỗi hàng trong Bảng~\ref{tab:dh-http-routes} là một cặp phương thức và đường dẫn được khai báo trực tiếp trong mã. Hai đường dẫn dùng chung hàm vẫn có hai hàng. Cột nguồn ghi tên mô-đun và dòng khai báo: các mô-đun nghiệp vụ thuộc \nolinkurl{backend/app/api/}; riêng \nolinkurl{main.py} thuộc \nolinkurl{backend/app/}. Tham số trong ngoặc nhọn là thành phần đường dẫn, còn tham số truy vấn (chẳng hạn \texttt{project\_id}) không thuộc mẫu đường dẫn.
+
+\begingroup\small
+
+\ReportTableWidth{4}
+\begin{longtable}[l]{@{}P{0.105}P{0.365}P{0.17}P{0.36}@{}}
+\caption{Danh mục 98 tuyến HTTP do DeskHive khai báo}\label{tab:dh-http-routes}\\
+\toprule
+\textbf{HTTP} & \textbf{Đường dẫn} & \textbf{Nguồn:dòng} & \textbf{Chức năng}\\\midrule\endfirsthead
+\multicolumn{4}{@{}l@{}}{\small Bảng~\ref{tab:dh-http-routes} (tiếp theo)}\\
+\toprule
+\textbf{HTTP} & \textbf{Đường dẫn} & \textbf{Nguồn:dòng} & \textbf{Chức năng}\\\midrule\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Ứng dụng chính}}\\*
+\texttt{GET} & \nolinkurl{/api/account} & \nolinkurl{main.py:101} & Đọc hồ sơ chủ máy từ cấu hình hoặc tài khoản Google.\\
+\texttt{GET} & \nolinkurl{/} & \nolinkurl{main.py:114} & Trả dashboard cũ hoặc tiếp nhận callback OAuth loopback.\\
+\texttt{GET} & \nolinkurl{/health} & \nolinkurl{main.py:127} & Báo tiến trình HTTP đang phản hồi; không thăm dò Google hay DB.\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Xác thực Google}}\\*
+\texttt{GET} & \nolinkurl{/api/auth/google/status} & \nolinkurl{auth.py:30} & Kiểm tra trạng thái kết nối Google.\\
+\texttt{GET} & \nolinkurl{/api/auth/google/start} & \nolinkurl{auth.py:36} & Khởi tạo OAuth và chuyển hướng trình duyệt.\\
+\texttt{GET} & \nolinkurl{/api/auth/google/callback} & \nolinkurl{auth.py:60} & Kiểm tra state/cookie, đổi mã và trở về giao diện.\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Dự án}}\\*
+\texttt{GET} & \nolinkurl{/api/projects} & \nolinkurl{projects.py:64} & Tìm và sắp xếp các dự án hiện hành.\\
+\texttt{POST} & \nolinkurl{/api/projects} & \nolinkurl{projects.py:72} & Tạo dự án cùng cấu hình và thành viên.\\
+\texttt{GET} & \nolinkurl{/api/projects/{project_id}} & \nolinkurl{projects.py:79} & Đọc chi tiết dự án.\\
+\texttt{PATCH} & \nolinkurl{/api/projects/{project_id}} & \nolinkurl{projects.py:84} & Sửa thông tin, thành viên hoặc cấu hình.\\
+\texttt{DELETE} & \nolinkurl{/api/projects/{project_id}} & \nolinkurl{projects.py:89} & Xóa vĩnh viễn dữ liệu cục bộ của dự án.\\
+\texttt{POST} & \nolinkurl{/api/projects/{project_id}/restore} & \nolinkurl{projects.py:95} & Trả 410: không khôi phục dự án đã xóa.\\
+\texttt{GET} & \nolinkurl{/api/projects/{project_id}/resources} & \nolinkurl{projects.py:100} & Tập hợp PDF, thư, nháp và tổng quan ngày.\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Thư điện tử}}\\*
+\texttt{POST} & \nolinkurl{/api/emails/send} & \nolinkurl{emails.py:78} & Gửi trực tiếp nội dung đã cung cấp qua Gmail.\\
+\texttt{POST} & \nolinkurl{/api/emails/reply-draft} & \nolinkurl{emails.py:102} & Soạn nháp trả lời theo phương án đã chọn.\\
+\texttt{POST} & \nolinkurl{/api/emails/reply-send} & \nolinkurl{emails.py:107} & Gửi thư trả lời đã duyệt cùng tệp đính kèm.\\
+\texttt{GET} & \nolinkurl{/api/emails/reply-sends} & \nolinkurl{emails.py:126} & Liệt kê các lượt gửi; có thể lọc theo tài nguyên.\\
+\texttt{POST} & \nolinkurl{/api/emails/reply-sends/{send_id}/reconcile} & \nolinkurl{emails.py:135} & Đối chiếu lượt gửi có kết quả chưa rõ.\\
+\texttt{GET} & \nolinkurl{/api/emails/gmail/status} & \nolinkurl{emails.py:140} & Đọc trạng thái cấu hình và xác thực Gmail.\\
+\texttt{POST} & \nolinkurl{/api/emails/gmail/fetch} & \nolinkurl{emails.py:161} & Đọc thư theo nhãn qua Gmail, không gọi mô hình.\\
+\texttt{GET} & \nolinkurl{/api/emails/folders} & \nolinkurl{emails.py:188} & Liệt kê tên nhãn Gmail của người dùng.\\
+\texttt{GET} & \nolinkurl{/api/emails/labels} & \nolinkurl{emails.py:189} & Bí danh cùng trình xử lý liệt kê nhãn.\\
+\texttt{POST} & \nolinkurl{/api/emails/fetch} & \nolinkurl{emails.py:199} & Lấy thư thô theo nhãn, bộ lọc và token trang.\\
+\texttt{POST} & \nolinkurl{/api/emails/sync} & \nolinkurl{emails.py:252} & Nhận việc đồng bộ dự án (202).\\
+\texttt{POST} & \nolinkurl{/api/emails/sync-jobs} & \nolinkurl{emails.py:257} & Xếp việc đồng bộ theo nhãn dự án (202).\\
+\texttt{GET} & \nolinkurl{/api/emails/sync-jobs/current} & \nolinkurl{emails.py:266} & Đọc tiến độ hoặc kết quả của việc hiện tại.\\
+\texttt{POST} & \nolinkurl{/api/emails/analyze} & \nolinkurl{emails.py:271} & Tương thích: xếp việc đồng bộ dự án, không dùng bộ lọc tự do (202).\\
+\texttt{POST} & \nolinkurl{/api/emails/poll-now} & \nolinkurl{emails.py:277} & Kích hoạt đồng bộ dự án qua cùng hàng đợi (202).\\
+\texttt{POST} & \nolinkurl{/api/emails/route} & \nolinkurl{emails.py:286} & Chuyển thư đã chỉ định về nhãn dự án.\\
+\texttt{POST} & \nolinkurl{/api/emails/processed/{email_id}/retry} & \nolinkurl{emails.py:296} & Thử phân tích lại thư đã lưu.\\
+\texttt{PATCH} & \nolinkurl{/api/emails/processed/{email_id}/urgency} & \nolinkurl{emails.py:304} & Thay đổi mức khẩn cấp sau khi phân tích.\\
+\texttt{GET} & \nolinkurl{/api/emails/processed/{email_id}/pdf/{attachment_index}} & \nolinkurl{emails.py:316} & Mở PDF đính kèm theo chỉ số.\\
+\texttt{GET} & \nolinkurl{/api/emails/processed/{email_id}/pdf} & \nolinkurl{emails.py:329} & Mở PDF đính kèm đầu tiên.\\
+\texttt{GET} & \nolinkurl{/api/emails/processed} & \nolinkurl{emails.py:334} & Lọc, liệt kê hoặc phân trang thư đã nhập.\\
+\texttt{GET} & \nolinkurl{/api/emails/rules} & \nolinkurl{emails.py:358} & Trả 410: không còn đọc luật thư mục cũ.\\
+\texttt{POST} & \nolinkurl{/api/emails/rules} & \nolinkurl{emails.py:359} & Trả 410: không còn tạo luật thư mục cũ.\\
+\texttt{DELETE} & \nolinkurl{/api/emails/rules/{rule_id}} & \nolinkurl{emails.py:364} & Trả 410: không còn xóa luật thư mục cũ.\\
+\texttt{POST} & \nolinkurl{/api/emails/daily-digest} & \nolinkurl{emails.py:370} & Tổng hợp thư trong ngày của dự án.\\
+\texttt{POST} & \nolinkurl{/api/emails/daily-digest/export-pdf} & \nolinkurl{emails.py:379} & Xuất bản tổng hợp ngày thành PDF.\\
+\texttt{GET} & \nolinkurl{/api/emails/daily-digest/download/{filename}} & \nolinkurl{emails.py:401} & Tải bản PDF tổng hợp thuộc dự án.\\
+\texttt{GET} & \nolinkurl{/api/emails/mailbox-labels} & \nolinkurl{emails.py:434} & Liệt kê ID và tên nhãn hộp thư Gmail.\\
+\texttt{POST} & \nolinkurl{/api/emails/mailbox-labels} & \nolinkurl{emails.py:444} & Lấy hoặc tạo nhãn theo tên; trả ID nhãn.\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Hộp thư đến}}\\*
+\texttt{GET} & \nolinkurl{/api/emails/inbox/settings} & \nolinkurl{inbox.py:131} & Đọc cấu hình theo dõi của hộp thư hiện tại.\\
+\texttt{PUT} & \nolinkurl{/api/emails/inbox/settings} & \nolinkurl{inbox.py:136} & Bật hoặc tắt theo dõi và phân loại AI.\\
+\texttt{GET} & \nolinkurl{/api/emails/inbox/labels} & \nolinkurl{inbox.py:141} & Liệt kê nhãn người dùng có thể chọn.\\
+\texttt{GET} & \nolinkurl{/api/emails/inbox/notifications} & \nolinkurl{inbox.py:149} & Lấy trang thông báo và số chưa xem.\\
+\texttt{POST} & \nolinkurl{/api/emails/inbox/notifications/read} & \nolinkurl{inbox.py:178} & Ghi nhận đã xem thông báo cục bộ, không sửa trạng thái đọc trên Gmail.\\
+\texttt{GET} & \nolinkurl{/api/emails/inbox/notifications/{notification_id}/gmail-link} & \nolinkurl{inbox.py:190} & Chuyển hướng 303 sang Gmail.\\
+\texttt{GET} & \nolinkurl{/api/emails/inbox/notifications/{notification_id}/preview} & \nolinkurl{inbox.py:200} & Xem trước thư của thông báo.\\
+\texttt{POST} & \nolinkurl{/api/emails/inbox/notifications/{notification_id}/route} & \nolinkurl{inbox.py:212} & Chuyển thư đến nhãn hoặc dự án được chọn.\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Tài liệu}}\\*
+\texttt{POST} & \nolinkurl{/api/documents/summarize-pdf} & \nolinkurl{documents.py:49} & Tải PDF, tóm tắt và lưu nguồn theo trang.\\
+\texttt{POST} & \nolinkurl{/api/documents/summarize-text} & \nolinkurl{documents.py:129} & Tóm tắt văn bản và lưu tài nguyên.\\
+\texttt{GET} & \nolinkurl{/api/documents} & \nolinkurl{documents.py:173} & Liệt kê tài liệu của dự án.\\
+\texttt{GET} & \nolinkurl{/api/documents/{document_id}/file} & \nolinkurl{documents.py:199} & Mở tệp PDF gốc của tài liệu.\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Hội thoại}}\\*
+\texttt{POST} & \nolinkurl{/api/chat/email-drafts/{message_id}/send} & \nolinkurl{chat.py:102} & Gửi nháp thư của tin chat sau khi duyệt.\\
+\texttt{POST} & \nolinkurl{/api/chat/email-drafts/{message_id}/check} & \nolinkurl{chat.py:122} & Đối soát nháp thư chat với trạng thái gửi.\\
+\texttt{GET} & \nolinkurl{/api/chat/sessions} & \nolinkurl{chat.py:142} & Liệt kê phiên và số tin nhắn.\\
+\texttt{POST} & \nolinkurl{/api/chat/sessions} & \nolinkurl{chat.py:164} & Tạo phiên mới.\\
+\texttt{GET} & \nolinkurl{/api/chat/sessions/{session_id}} & \nolinkurl{chat.py:182} & Đọc phiên và lịch sử tin nhắn.\\
+\texttt{PATCH} & \nolinkurl{/api/chat/sessions/{session_id}} & \nolinkurl{chat.py:203} & Sửa tiêu đề phiên.\\
+\texttt{DELETE} & \nolinkurl{/api/chat/sessions/{session_id}} & \nolinkurl{chat.py:226} & Xóa phiên và tin nhắn.\\
+\texttt{POST} & \nolinkurl{/api/chat} & \nolinkurl{chat.py:243} & Hỏi đáp trên nguồn đã chọn, trả kết quả một lần.\\
+\texttt{POST} & \nolinkurl{/api/chat/stream} & \nolinkurl{chat.py:249} & Trả sự kiện SSE của cùng luồng hỏi đáp.\\
+\texttt{POST} & \nolinkurl{/api/chat/with-file} & \nolinkurl{chat.py:393} & Trả 410: tải tệp qua tài nguyên, không qua chat.\\
+\texttt{GET} & \nolinkurl{/api/chat/status} & \nolinkurl{chat.py:403} & Đọc chẩn đoán Ollama và cấu hình dịch vụ.\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Phương án}}\\*
+\texttt{POST} & \nolinkurl{/api/solutions/resources/{resource_id}/refine} & \nolinkurl{solutions.py:17} & Tinh chỉnh phương án từ nguồn và phiên bản hiện tại.\\
+\texttt{POST} & \nolinkurl{/api/solutions/propose} & \nolinkurl{solutions.py:31} & Đề xuất theo mô tả vấn đề và lưu bản phân tích.\\
+\texttt{GET} & \nolinkurl{/api/solutions} & \nolinkurl{solutions.py:67} & Liệt kê các đề xuất độc lập trong dự án.\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Lịch}}\\*
+\texttt{POST} & \nolinkurl{/api/calendar/drafts} & \nolinkurl{calendar.py:31} & Lưu nháp lịch.\\
+\texttt{GET} & \nolinkurl{/api/calendar/drafts} & \nolinkurl{calendar.py:38} & Liệt kê nháp; có thể lọc theo tài nguyên.\\
+\texttt{GET} & \nolinkurl{/api/calendar/drafts/{draft_id}} & \nolinkurl{calendar.py:47} & Đọc chi tiết nháp.\\
+\texttt{PATCH} & \nolinkurl{/api/calendar/drafts/{draft_id}} & \nolinkurl{calendar.py:52} & Cập nhật nháp với phiên bản kỳ vọng.\\
+\texttt{POST} & \nolinkurl{/api/calendar/drafts/extract} & \nolinkurl{calendar.py:57} & Trích nháp từ nguồn hoặc văn bản, chưa tạo sự kiện.\\
+\texttt{POST} & \nolinkurl{/api/calendar/extract-and-schedule} & \nolinkurl{calendar.py:58} & Bí danh tương thích: chỉ trích nháp.\\
+\texttt{POST} & \nolinkurl{/api/calendar/conflicts} & \nolinkurl{calendar.py:64} & Kiểm tra xung đột khung giờ.\\
+\texttt{POST} & \nolinkurl{/api/calendar/events} & \nolinkurl{calendar.py:77} & Duyệt nháp và xác nhận sự kiện qua Google.\\
+\texttt{POST} & \nolinkurl{/api/calendar/create} & \nolinkurl{calendar.py:82} & Trả 410: không tạo thẳng sự kiện bằng AI.\\
+\texttt{POST} & \nolinkurl{/api/calendar/events/{event_id}/verify} & \nolinkurl{calendar.py:87} & Đọc lại Google để đối soát sự kiện.\\
+\texttt{DELETE} & \nolinkurl{/api/calendar/events/{event_id}} & \nolinkurl{calendar.py:92} & Hoàn tác sự kiện qua dịch vụ lịch.\\
+\texttt{GET} & \nolinkurl{/api/calendar/events} & \nolinkurl{calendar.py:98} & Liệt kê sự kiện chưa xóa, có thể tổng hợp nhiều dự án.\\
+\texttt{GET} & \nolinkurl{/api/calendar/upcoming} & \nolinkurl{calendar.py:115} & Lấy lịch sắp tới trong cửa sổ thời gian.\\
+\texttt{GET} & \nolinkurl{/api/calendar/google/status} & \nolinkurl{calendar.py:122} & Kiểm tra trạng thái kết nối Google Calendar.\\
+\texttt{GET} & \nolinkurl{/api/calendar/download-ics/{event_id}} & \nolinkurl{calendar.py:127} & Tải ICS cho lịch đã xác nhận hoặc lịch cũ.\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Tác vụ}}\\*
+\texttt{GET} & \nolinkurl{/api/tasks} & \nolinkurl{tasks.py:47} & Lọc và liệt kê tác vụ của dự án.\\
+\texttt{POST} & \nolinkurl{/api/tasks} & \nolinkurl{tasks.py:96} & Tạo tác vụ.\\
+\texttt{PATCH} & \nolinkurl{/api/tasks/{task_id}} & \nolinkurl{tasks.py:130} & Sửa thuộc tính tác vụ.\\
+\texttt{DELETE} & \nolinkurl{/api/tasks/{task_id}} & \nolinkurl{tasks.py:157} & Xóa tác vụ.\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Phản hồi}}\\*
+\texttt{POST} & \nolinkurl{/api/feedback} & \nolinkurl{feedback.py:47} & Lưu phản hồi nếu dự án cho phép thu thập.\\
+\texttt{GET} & \nolinkurl{/api/feedback} & \nolinkurl{feedback.py:80} & Lọc và liệt kê phản hồi.\\
+\texttt{GET} & \nolinkurl{/api/feedback/stats} & \nolinkurl{feedback.py:150} & Tổng hợp thống kê phản hồi theo dự án.\\
+\texttt{POST} & \nolinkurl{/api/feedback/train-dpo} & \nolinkurl{feedback.py:185} & Xuất tập DPO; nhật ký và loss là mô phỏng.\\
+\texttt{POST} & \nolinkurl{/api/feedback/reload-model} & \nolinkurl{feedback.py:224} & Kiểm tra Ollama và ước lượng VRAM, không nạp lại trọng số.\\
+\addlinespace[.4em]
+\multicolumn{4}{@{}l}{\textbf{Cấu hình mô hình}}\\*
+\texttt{GET} & \nolinkurl{/api/llm/settings} & \nolinkurl{llm.py:13} & Đọc cấu hình, model hiện tại và trạng thái có khóa.\\
+\texttt{PUT} & \nolinkurl{/api/llm/providers/{provider_id}} & \nolinkurl{llm.py:18} & Lưu nhà cung cấp, danh mục model và khóa nếu có.\\
+\texttt{DELETE} & \nolinkurl{/api/llm/providers/{provider_id}} & \nolinkurl{llm.py:44} & Xóa nhà cung cấp, bỏ lựa chọn liên quan.\\
+\texttt{PUT} & \nolinkurl{/api/llm/selection} & \nolinkurl{llm.py:60} & Chọn model chính hỗ trợ văn bản.\\
+\texttt{PUT} & \nolinkurl{/api/llm/fallback} & \nolinkurl{llm.py:69} & Chọn hoặc bỏ model dự phòng cục bộ.\\
+\texttt{POST} & \nolinkurl{/api/llm/providers/discover} & \nolinkurl{llm.py:81} & Chủ động yêu cầu đầu cuối liệt kê model.\\
+\end{longtable}
+\endgroup
+
+Ngoài danh mục trên, FastAPI cung cấp các tuyến tài liệu mặc định (GET \nolinkurl{/openapi.json}, \nolinkurl{/docs}, \nolinkurl{/docs/oauth2-redirect} và \nolinkurl{/redoc}). Nếu có thư mục tài nguyên, ứng dụng gắn \nolinkurl{/static} để phục vụ tệp qua GET hoặc HEAD. Đây là các tuyến do thư viện cung cấp hoặc điểm gắn ứng dụng con, không phải các hàm nghiệp vụ thứ 99 trở đi.

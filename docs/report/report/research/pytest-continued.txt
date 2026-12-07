@@ -1,0 +1,73 @@
+.....F..FF......................F..F......F............................. [ 52%]
+....................F.......................FFF...F.F..........F.        [100%]
+=================================== ERRORS ====================================
+______________ ERROR collecting test_email_folders_and_digest.py ______________
+ImportError while importing test module 'TEMP_REPO\backend\tests\test_email_folders_and_digest.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+TEMP_REPO\python\cpython-3.13-windows-x86_64-none\Lib\importlib\__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TEMP_REPO\backend\tests\test_email_folders_and_digest.py:8: in <module>
+    from app.agents.email_agent import (
+E   ImportError: cannot import name 'match_folder_rule' from 'app.agents.email_agent' (TEMP_REPO\backend\app\agents\email_agent.py)
+================================== FAILURES ===================================
+E   assert 401 == 200
+     +  where 401 = <Response [401 Unauthorized]>.status_code
+TEMP_REPO\backend\tests\test_agents_and_api.py:65: assert 401 == 200
+E   AssertionError: assert 0 == 1
+     +  where 0 = len([])
+     +    where [] = CalendarExtractionResult(source_type='prompt', extracted_events=[{'title': '\u0110i c\xe0 ph\xea trao \u0111\u1ed5i d\u1ef1 \xe1n', 'start': None, ...\u01b0a x\xe1c \u0111\u1ecbnh c\u1ee5 th\u1ec3', 'needs_confirmation': True, 'confidence': 0.4}], provider_id='', model_id='', fallback_used=False).needs_confirmation
+TEMP_REPO\backend\tests\test_calendar_extraction.py:103: AssertionError: assert 0 == 1
+E   AssertionError: assert 0 == 1
+     +  where 0 = len([])
+     +    where [] = CalendarExtractionResult(source_type='prompt', extracted_events=[{'title': 'Cu\u1ed9c h\u1eb9n ch\u1ea1y th\u1eed Dry-Run', 'start': '2026...'description': '', 'needs_confirmation': False, 'confidence': 0.95}], provider_id='', model_id='', fallback_used=False).scheduled_events
+TEMP_REPO\backend\tests\test_calendar_extraction.py:125: AssertionError: assert 0 == 1
+E   AttributeError: module 'app.api.chat' has no attribute 'orchestrator'
+TEMP_REPO\python\cpython-3.13-windows-x86_64-none\Lib\pkgutil.py:528: AttributeError: module 'app.api.chat' has no attribute 'orchestrator'
+E   AttributeError: module 'app.services.email_poller' has no attribute 'settings'
+TEMP_REPO\python\cpython-3.13-windows-x86_64-none\Lib\pkgutil.py:528: AttributeError: module 'app.services.email_poller' has no attribute 'settings'
+E   AssertionError: assert 'SENT' in []
+TEMP_REPO\backend\tests\test_gmail_send.py:43: AssertionError: assert 'SENT' in []
+E   assert 0 == 5
+TEMP_REPO\backend\tests\test_pagination_and_views.py:49: assert 0 == 5
+E   AssertionError: assert 201 == 409
+     +  where 201 = <Response [201 Created]>.status_code
+     +    where <Response [201 Created]> = post('/api/projects', json={'title': 'Reuse deleted label', 'config': {'mail_label_id': 'Label_A', 'mail_label_name': 'C\xf4ng vi\u1ec7c'}})
+     +      where post = <starlette.testclient.TestClient object at 0x0000022B31B96140>.post
+TEMP_REPO\backend\tests\test_projects.py:86: AssertionError: assert 201 == 409
+E   AssertionError: assert {'daily_overv... 'emails': []} == {'documents':... 'emails': []}
+      
+      Omitting 2 identical items, use -vv to show
+      Left contains 1 more item:
+      {'daily_overview': None}
+      Use -v to get more diff
+TEMP_REPO\backend\tests\test_projects.py:114: AssertionError: assert {'daily_overv... 'emails': []} == {'documents':... 'emails': []}
+E   AttributeError: <module 'app.api.chat' from 'C:\\Users\\Snow\\AppData\\Local\\Temp\\TEMP_REPO\\backend\\app\\api\\chat.py'> does not have the attribute 'chat_with_llm_safe'
+TEMP_REPO\python\cpython-3.13-windows-x86_64-none\Lib\unittest\mock.py:1473: AttributeError: <module 'app.api.chat' from 'C:\\Users\\Snow\\AppData\\Local\\Temp\\TEMP_REPO\\backend\\app\\api\\chat.py'> does not have the attribute 'chat_with_llm_safe'
+E   AssertionError: {"detail":"Provider ch\u01b0a tr\u1ea3 \u0111\u1ee7 c\u1ea5u tr\xfac t\xf3m t\u1eaft 4 ph\u1ea7n. Ch\u01b0a l\u01b0u k\u1ebft qu\u1ea3 thi\u1ebfu c\u1ea5u tr\xfac."}
+    assert 502 == 200
+     +  where 502 = <Response [502 Bad Gateway]>.status_code
+C:\\Users\\Snow\\AppData\\Local\\Temp\\TEMP_REPO\\backend\\tests\\test_projects.py:199: AssertionError: {"detail":"Provider ch\u01b0a tr\u1ea3 \u0111\u1ee7 c\u1ea5u tr\xfac t\xf3m t\u1eaft 4 ph\u1ea7n. Ch\u01b0a l\u01b0u k\u1ebft qu\u1ea3 thi\u1ebfu c\u1ea5u tr\xfac."}
+E   AssertionError: {"detail":[{"type":"missing","loc":["body","draft_id"],"msg":"Field required","input":{"title":"Calendar ownership 3781b78e-d6ff-4338-a0ac-bca5e50dd352","start_time":"2027-11-25T10:00:00","end_time":"2027-11-25T11:00:00"}},{"type":"missing","loc":["body","expected_revision"],"msg":"Field required","input":{"title":"Calendar ownership 3781b78e-d6ff-4338-a0ac-bca5e50dd352","start_time":"2027-11-25T10:00:00","end_time":"2027-11-25T11:00:00"}}]}
+    assert 422 == 200
+     +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+TEMP_REPO\backend\tests\test_projects.py:228: AssertionError: {"detail":[{"type":"missing","loc":["body","draft_id"],"msg":"Field required","input":{"title":"Calendar ownership 3781b78e-d6ff-4338-a0ac-bca5e50dd352","start_time":"2027-11-25T10:00:00","end_time":"2027-11-25T11:00:00"}},{"type":"missing","loc":["body","expected_revision"],"msg":"Field required","input":{"title":"Calendar ownership 3781b78e-d6ff-4338-a0ac-bca5e50dd352","start_time":"2027-11-25T10:00:00","end_time":"2027-11-25T11:00:00"}}]}
+E   AssertionError: assert 'upcoming_count' in {'items': []}
+TEMP_REPO\backend\tests\test_tasks_and_notifications.py:100: AssertionError: assert 'upcoming_count' in {'items': []}
+=========================== short test summary info ===========================
+FAILED test_agents_and_api.py::test_email_folders_endpoint - assert 401 == 200
+FAILED test_calendar_extraction.py::test_low_confidence_and_ambiguous_event_needs_confirmation
+FAILED test_calendar_extraction.py::test_dry_run_does_not_create_ics - Assert...
+FAILED test_chat_sessions.py::test_chat_endpoint_persistence - AttributeError...
+FAILED test_email_polling.py::test_email_poller_deduplication_and_processing
+FAILED test_gmail_send.py::test_gmail_send_email_success - AssertionError: as...
+FAILED test_pagination_and_views.py::test_calendar_pagination - assert 0 == 5
+FAILED test_projects.py::test_label_conflict_is_atomic_and_undo_keeps_reservation
+FAILED test_projects.py::test_resources_sessions_and_legacy_endpoints_are_isolated
+FAILED test_projects.py::test_project_chat_persists_only_its_context_without_actions
+FAILED test_projects.py::test_pdf_upload_is_persistent_and_file_cannot_cross_project
+FAILED test_projects.py::test_calendar_default_and_duplicate_cannot_move_between_projects
+FAILED test_tasks_and_notifications.py::test_calendar_upcoming_events - Asser...
+ERROR test_email_folders_and_digest.py
+13 failed, 124 passed, 261 warnings, 1 error in 14.88s

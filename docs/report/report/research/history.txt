@@ -1,0 +1,19 @@
+﻿2026-10-19 66c7e48 feat: basic UI format
+2026-10-30 7a0cfda update: enhanced UI
+2026-11-09 c11f910 feat: add email folders and daily digest
+2026-11-25 2b799b2 chore(frontend): migrate to Vite React workspace UI and clean AI Studio artifacts
+2026-11-25 617099e chore(data): update local assistant.db snapshot
+2026-11-25 81d1176 feat: persist project workspaces and support multiple LLM providers
+2026-11-25 b36ab0e feat(backend): integrate project workflows and bounded AI runtime
+2026-11-25 a4f37ac feat(frontend): connect workspace actions and deskhive login
+2026-11-25 1c26aff build(docker): package deskhive frontend and backend
+2026-11-25 5581926 docs: document coding standards and deskhive setup
+2026-11-26 d45ea6d fix: route local LLM providers through Docker host
+2026-11-26 85b392e fix: simplify provider form and ignore local database
+2026-12-01 80b98a5 Merge pull request #1 from hoangdinhreborn/feat/align-business-scope
+2026-12-02 6cf7aac feat: add Gmail Inbox triage and reliable message links
+2026-12-02 33b67f6 Fix email analysis schema retries and Docker frontend build
+2026-12-02 a6a352f Add chat tools, email review and calendar workflow improvements
+2026-12-02 6bb3cb4 Refine UI layout, calendar workflow, and chat runtime handling
+2026-12-02 d1add51 Add Project Drafts dialog and remove chat input focus outline
+2026-12-02 861b59a Merge pull request #4 from hoangdinhreborn/fix/email-analysis-schema-retry

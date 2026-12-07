@@ -1,0 +1,54 @@
+\subsection{Ai sử dụng hệ thống, ai xác nhận kết quả?}
+\label{subsec:ui-actors}
+Đơn vị làm việc của DeskHive là dự án trên bản cài của một chủ máy. Ví dụ, khi một thư mời nghiệm thu đến, người phụ trách có thể chọn nhãn Gmail của dự án, tra điều khoản ở trang PDF được dẫn, rồi sửa nháp trả lời hoặc nháp lịch. Người nhận thư có thể là thành viên dự án mà không cần đăng nhập DeskHive. Bảng~\ref{tab:ui-actors} phân biệt người quyết định với dịch vụ thực hiện thao tác.
+
+\begin{table}[htbp]\centering\small
+\caption{Tác nhân, phạm vi trách nhiệm và ca sử dụng liên quan}\label{tab:ui-actors}
+\ReportTableWidth{3}
+\begin{tabular}{@{}P{0.24}P{0.55}P{0.21}@{}}
+\toprule
+\textbf{Tác nhân} & \textbf{Vai trò trong một bản cài} & \textbf{Ca sử dụng}\\ \midrule
+Chủ máy / người phụ trách & Kết nối tài khoản, quản lý dự án, chọn nguồn, duyệt thư và lịch; quyết định nội dung nào được gửi đi. & Đăng nhập và làm việc theo dự án\\ 
+Người vận hành & Chuẩn bị OAuth, chọn đầu cuối và model; có thể cũng là chủ máy. Việc huấn luyện tùy chọn dùng CLI, không phải quyền quản trị riêng trong UI. & Đăng nhập, cấu hình mô hình và huấn luyện\\
+Thành viên / người nhận & Địa chỉ liên hệ của dự án hoặc người nhận bên ngoài. Không có căn cứ coi đây là vai trò cùng đăng nhập vào bản cài của chủ máy. & Tham gia dự án, nhận thư\\
+Google & Dịch vụ danh tính, Gmail và Calendar: cấp quyền, cung cấp thư/nhãn, tiếp nhận thư gửi và thao tác sự kiện qua backend. & Xác thực, thư và lịch\\
+Nhà cung cấp mô hình & Đầu cuối suy luận cục bộ hoặc từ xa theo cấu hình. Kết quả phân tích không thay được quyết định gửi thư hoặc duyệt lịch. & Phân tích và hỗ trợ soạn nháp\\ \bottomrule
+\end{tabular}\end{table}
+
+\subsection{Yêu cầu chức năng và kết quả quan sát được}
+Bảng~\ref{tab:ui-functions} diễn đạt yêu cầu qua kết quả có thể đối chiếu. Chẳng hạn, nghiệm thu thao tác lập lịch phải kiểm tra trạng thái sự kiện, không chỉ kiểm tra có một thẻ lịch trong cuộc hội thoại.
+
+\begin{table}[htbp]\centering\small
+\caption{Ca sử dụng và điều kiện kiểm tra chức năng}\label{tab:ui-functions}
+\ReportTableWidth{2}
+\begin{tabular}{@{}P{0.26}P{0.74}@{}}
+\toprule
+\textbf{Ca sử dụng} & \textbf{Đầu vào, hành động và dấu hiệu hoàn tất}\\ \midrule
+Vào ứng dụng & Sau callback, chỉ mở không gian dự án khi backend xác nhận đã đăng nhập; nếu thiếu cấu hình hoặc lỗi kết nối, ở lại màn hình Google.\\
+Quản lý dự án & Chọn hoặc tạo nhãn Gmail rồi lưu tên, biểu tượng và thành viên. Tìm dự án theo tên, mở đúng phiên; xác nhận trước khi xóa dự án.\\
+Nhận tài nguyên & Xem trước thư Inbox, chọn nhãn và xác nhận lưu trữ; trong dự án, đồng bộ thư hoặc tải PDF. Có thể xem trạng thái công việc thay vì khởi tạo lại.\\
+Phân tích và đối chiếu & Đọc tóm tắt, theo trích dẫn trang khi xác định duy nhất PDF; bổ sung ràng buộc cho phương án hoặc hỏi model với tài nguyên đã chọn trong dự án.\\
+Rà soát và gửi thư & Kiểm tra người nhận, chủ đề, nội dung, tệp; gửi bản đã duyệt. Khi chưa rõ kết quả, đối soát thay vì gửi lần nữa.\\
+Quản lý lịch & Sửa nháp, kiểm xung đột, duyệt rồi xem liên kết nếu được trả về; có thao tác kiểm tra và hoàn tác. Trình duyệt đang mở báo các lần diễn ra sắp tới.\\
+Chọn mô hình và phản hồi & Khai báo provider/model, kiểm kết nối bằng đọc danh sách; khi dự án cho phép, ghi đánh giá cho câu trả lời đã có.\\
+Thử huấn luyện ngoại tuyến & Script đọc dữ liệu lịch và phương án để chạy GRPO, lưu trọng số nếu huấn luyện hoàn tất. Không coi feedback vừa lưu là model mới.\\ \bottomrule
+\end{tabular}\end{table}
+
+\subsection{Yêu cầu phi chức năng và giới hạn kiểm chứng}
+Bảng~\ref{tab:ui-quality} tách biện pháp có trong mã khỏi kết quả nghiệm thu cần đo. Các mốc thời gian là tham số của ứng dụng khách; không phải cam kết về độ trễ mạng hay độ đúng giờ của Google Calendar.
+
+\begin{table}[htbp]\centering\small
+\caption{Thuộc tính chất lượng: cơ chế hiện có và điều chưa được chứng minh}\label{tab:ui-quality}
+\ReportTableWidth{3}
+\begin{tabular}{@{}P{0.23}P{0.43}P{0.34}@{}}
+\toprule
+\textbf{Thuộc tính} & \textbf{Cơ chế quan sát được} & \textbf{Giới hạn / cách đánh giá}\\ \midrule
+Phạm vi dữ liệu & Kiểm dự án của phiên, lọc tài nguyên đính kèm; tài khoản cá nhân trên từng máy. & Không suy ra cách ly nhiều người dùng trên máy chủ công cộng hoặc dữ liệu không rời máy.\\
+Tính toàn vẹn & Sửa nháp lịch gửi phiên bản dự kiến; thư chưa rõ kết quả chỉ cho kiểm tra. & Thử sửa cùng một nháp ở hai cửa sổ và ngắt mạng sau yêu cầu gửi; không mặc định đã gửi hoặc chưa gửi.\\
+Khả năng phục hồi & Lỗi từng phần có nút tải lại. Luồng chat thiếu dấu kết thúc báo chưa xác nhận lưu; mất dữ liệu đến 45 giây thì ngắt. & Kiểm tra lịch sử trước khi gửi lại. Không đồng nhất nội dung đã hiển thị với dữ liệu đã ghi bền.\\
+Phản hồi giao diện & Hiện dần phản hồi, giới hạn 30 tài nguyên/lượt; tránh truy vấn nhắc lịch chồng nhau hoặc khi tab ẩn. & Chưa có số đo phân vị độ trễ, thông lượng hay đảm bảo nhắc khi đóng tab.\\
+Khả năng tiếp cận & Điều hướng bằng phím, trả tiêu điểm khi đóng, nhãn cho nút, đổi ngăn khi màn hẹp; có chế độ sáng/tối/hệ thống. & Cần thử với bàn phím, màn hình hẹp và trình đọc màn hình; chưa phải chứng nhận WCAG.\\
+Khả năng kiểm tra nguồn & Chỉ mở trích dẫn khi xác định được PDF và trang; phân biệt kết quả suy luận, nháp và trạng thái đã duyệt. & Kiểm tra câu được dẫn có thực sự hỗ trợ kết luận, không chỉ đếm liên kết bấm được.\\ \bottomrule
+\end{tabular}\end{table}
+
+\paragraph{Ranh giới của chức năng học từ phản hồi.} Đánh giá hữu ích/không hữu ích được gửi theo dự án. Đường huấn luyện lại đọc hai tập JSONL riêng và chỉ giữ trường prompt khi dựng tập đưa vào trainer. Hàm thưởng lịch có thể so với nhãn thời điểm và số phút nhắc nếu được cung cấp, nhưng đoạn dựng tập trên không chuyển các nhãn đó. Cấu hình YAML liệt kê bảy mô-đun LoRA trong khi script chọn bốn; công cụ xuất chỉ viết Modelfile và in lệnh nạp từ GGUF có sẵn. Không thể kết luận hệ thống tự huấn luyện sau mỗi đánh giá, đã tạo model chạy được hay đã đạt một tỷ lệ chính xác từ nhánh thử một mẫu.

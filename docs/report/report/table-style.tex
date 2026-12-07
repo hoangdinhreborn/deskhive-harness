@@ -1,0 +1,14 @@
+% Bảng của báo cáo: bề rộng phần chữ sau khi trừ đệm giữa các cột.
+\usepackage{longtable,booktabs,array,xurl,caption}
+\captionsetup[table]{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false}
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTpre}{.5\baselineskip}
+\setlength{\LTpost}{.5\baselineskip}
+\renewcommand{\arraystretch}{1.20}
+\newlength{\ReportTableContent}
+\newcommand{\ReportTableWidth}[1]{%
+  \setlength{\ReportTableContent}{\dimexpr\linewidth-2\tabcolsep*#1+2\tabcolsep\relax}%
+  \setlength{\LTcapwidth}{\linewidth}%
+}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1\ReportTableContent}}
+\newcolumntype{N}[1]{>{\raggedleft\arraybackslash}p{#1\ReportTableContent}}

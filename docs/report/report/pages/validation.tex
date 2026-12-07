@@ -1,0 +1,10 @@
+\subsection{Chạy lại bộ kiểm thử trong môi trường cô lập}\label{sec:retest}
+Mã kiểm thử mô tả hợp đồng mong đợi; kết quả chạy dưới đây cho biết hợp đồng nào đã được thực thi trong một môi trường cụ thể, không thay thế việc đọc từng ca. Bản sao backend được xuất từ commit \texttt{861b59a}, cài gói từ \texttt{requirements.txt} trên Windows với CPython 3.13.18. Fixture tạo SQLite và đường dẫn token tạm, tắt tiến trình thăm dò, đặt lịch ở chế độ cục bộ. Danh sách phiên bản gói và hai nhật ký được lưu cạnh hồ sơ bằng chứng.
+
+Từ bản sao backend (hoặc đặt \texttt{PYTHONPATH} tới backend rồi truyền đường dẫn tuyệt đối tới thư mục tests), các đối số của hai lần chạy là:
+\begin{verbatim}
+python -m pytest -q tests --disable-warnings
+python -m pytest -q tests --disable-warnings \
+  --continue-on-collection-errors --tb=line
+\end{verbatim}
+Lần đầu thoát với mã 2 sau 3,69 giây: một cảnh báo, một lỗi thu thập do không import được \texttt{match\_folder\_rule}. Lần hai cho chạy các ca thu thập được, không bỏ qua lỗi khi tổng hợp: 124 đạt, 13 không đạt, 261 cảnh báo và vẫn còn một lỗi thu thập (14,88 giây, mã thoát 1). Chẳng hạn một ca kỳ vọng HTTP 200 nhưng nhận 401; một phép thay thế phụ thuộc tham chiếu thuộc tính \texttt{orchestrator} không có ở router chat. Những ví dụ này không đủ để quy mọi lỗi về một nguyên nhân; cũng không phải phép đo chất lượng mô hình, độ phủ mã hay kiểm chứng với tài khoản Google thực.

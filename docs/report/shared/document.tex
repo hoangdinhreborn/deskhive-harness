@@ -1,0 +1,26 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec,graphicx,geometry,tikz,hyperref,fancyhdr}
+\ifdefined\ReportSetup\ReportSetup\fi
+\setmainfont{Times New Roman}
+\setmonofont[Scale=0.85]{Consolas}
+\geometry{left=25mm,right=22mm,top=25mm,bottom=25mm}
+\hypersetup{hypertexnames=false,hidelinks,pdftitle={\DocTitle{} — DeskHive}}
+\renewcommand{\contentsname}{Mục lục}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}\emergencystretch=3em
+\begin{document}
+\begin{titlepage}\centering
+\begin{tikzpicture}[remember picture,overlay]\draw[double,line width=.55pt,double distance=1pt] ([xshift=14mm,yshift=-14mm]current page.north west) rectangle ([xshift=-14mm,yshift=14mm]current page.south east);\end{tikzpicture}
+{\bfseries ỦY BAN NHÂN DÂN TP. HỒ CHÍ MINH\\TRƯỜNG ĐẠI HỌC SÀI GÒN}\par\rule{35mm}{.5pt}\par\vfill
+\includegraphics[width=62mm]{../shared/sgu.png}\par\vfill
+{\Large\bfseries \DocTitle\par}\medskip
+{\large\bfseries ĐỀ TÀI: TRỢ LÝ DỰ ÁN DESKHIVE\par}\smallskip
+Quản lý email, tài liệu PDF và lịch làm việc\par\vfill
+\textbf{Giảng viên hướng dẫn: PGS.TS. Phạm Thế Bảo}\par\medskip
+\begin{tabular}{@{}ll@{}}\textbf{Họ và tên}&\textbf{MSSV}\\[4pt]
+Nguyễn Thanh Hiền & 3123560024\\Hoàng Đình Phú Quý & 3123560074\\Dương Văn Thuật & 3123560086\\Nhan Chí Phong & 3123560062\\Nguyễn Ngọc Anh Tuấn & 3123560091\end{tabular}\par\vfill
+\textbf{TP. HỒ CHÍ MINH, NĂM 2026}
+\end{titlepage}
+\ifdefined\ReportFrontMatter\ReportFrontMatter\fi
+\tableofcontents\newpage
+\ifdefined\DeskDocumentBody\DeskDocumentBody\else\input{pages/body.tex}\fi
+\end{document}

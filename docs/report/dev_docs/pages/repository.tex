@@ -1,0 +1,28 @@
+Cây dưới đây nhóm các thành phần. Nó không liệt kê gói đã cài, thư mục build, thư mục làm việc phụ hoặc dữ liệu vận hành không theo dõi.
+\begin{verbatim}
+.
+|-- README.md, .env.example, docker-compose.yml
+|-- backend/
+|   |-- app/
+|   |   |-- main.py, config.py
+|   |   |-- api/, schemas/, database/
+|   |   |-- agents/, llm/, services/
+|   |   |-- integrations/, security/, rag/, static/
+|   |-- scripts/, tests/, requirements.txt, Dockerfile
+|-- frontend/
+|   |-- src/
+|   |   |-- App.tsx, main.tsx, components/
+|   |   |-- data/, lib/, store/, types/, utils/
+|   |-- public/, package.json, Dockerfile, nginx.conf
+|-- data/
+|-- docs/
+`-- training/
+    |-- configs/, datasets/, outputs/
+    `-- scripts/
+\end{verbatim}
+\begin{description}
+\item[Điểm vào và hợp đồng.] \texttt{app/main.py} gắn các router; \texttt{api/} nhận yêu cầu; \texttt{schemas/} đặt cấu trúc trao đổi; \texttt{database/} mô tả bảng và khởi tạo SQLite. Mục~\ref{app:endpoints} phân loại các tuyến HTTP theo nhóm.
+\item[Luồng và kết nối.] \texttt{services/} điều phối nghiệp vụ; \texttt{agents/} và \texttt{llm/} định hình yêu cầu mô hình; \texttt{integrations/} thích nghi với Gmail và lịch; \texttt{security/} chứa mã lưu token. \texttt{rag/} chứa bộ đọc PDF, chia đoạn và cả các tệp vector chưa triển khai.
+\item[Giao diện.] \texttt{components/} tập hợp màn hình và hộp thoại; \texttt{lib/} chứa client API và cơ chế nhắc lịch; \texttt{store/} lưu trạng thái giao diện; \texttt{public/} chứa tài nguyên tĩnh.
+\item[Kiểm chứng và thử nghiệm mô hình.] \texttt{backend/tests/} là bộ pytest; \texttt{backend/scripts/} có các kịch bản thăm dò thủ công. \texttt{training/} nằm ngoài hai dịch vụ Compose; script GRPO đọc dữ liệu lịch/phương án riêng, chế độ mock chỉ minh họa reward trên một ví dụ.
+\end{description}

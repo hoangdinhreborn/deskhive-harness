@@ -1,0 +1,97 @@
+\subsection{Các lớp giao diện và đường đi của một thao tác}
+\label{subsec:ui-arch}
+Trong trình duyệt, ReactDOM gắn \texttt{App} vào phần tử gốc. Vite cung cấp plugin React, Tailwind và bản PDFium WASM khớp với engine để bộ xem PDF không phải tải một phiên bản tùy ý từ dịch vụ ngoài. Hình~\ref{fig:ui-arch} lần theo thao tác từ trang dự án đến nơi xử lý. Các trang đọc trạng thái cần hiển thị từ Zustand; một số hộp thoại gọi lớp API trực tiếp rồi cập nhật kết quả vào store. Vì vậy store không phải cổng duy nhất cho mọi yêu cầu. Nó cũng không thay thế kho nghiệp vụ: tải lại trang sẽ dựng lại danh sách và lịch sử từ backend.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[box/.style={draw,rounded corners,align=center,text width=3.35cm,minimum height=1.05cm,inner sep=4pt},every node/.style={font=\small},arr/.style={->,thick}]
+\node[box] (app) at (0,0) {ReactDOM / App\\cổng Google, chọn trang};
+\node[box] (view) at (4.7,0) {Trang và hộp thoại\\chat, tài nguyên, bản nháp};
+\node[box] (store) at (9.4,0) {Zustand\\dự án, phiên, trạng thái tải};
+\node[box] (hook) at (0,-2.1) {Hook nhắc lịch\\vòng đời theo tab};
+\node[box] (api) at (4.7,-2.1) {Lớp API theo nghiệp vụ\\HTTP/JSON, SSE, Zod};
+\node[box] (be) at (9.4,-2.1) {Backend FastAPI\\dữ liệu và tích hợp ngoài};
+\draw[arr] (app)--(view); \draw[<->,thick] (view)--(store);
+\draw[arr] (app)--(hook); \draw[arr] (hook)--(api); \draw[arr] (view)--(api);
+\draw[arr] (store.south west)--(api.north east); \draw[<->,thick] (api)--(be);
+\end{tikzpicture}
+\caption{Các thành phần phía trình duyệt và ranh giới API với backend}\label{fig:ui-arch}
+\end{figure}
+
+API chung lấy địa chỉ backend từ cấu hình Vite, mặc định cổng 8000 trên localhost. Yêu cầu theo dự án mang tham số \texttt{project\_id}; adapter lịch kiểm cấu trúc dữ liệu trả về trước khi đổi từ tên trường của API sang kiểu dùng trong giao diện. Chat là trường hợp khác: trình duyệt gửi POST, kiểm loại nội dung SSE và đọc từng sự kiện, không đợi một tài liệu JSON hoàn chỉnh. Trình duyệt chuyển sang điểm bắt đầu OAuth trên backend khi người dùng bấm kết nối; cấp quyền Google không phải một phép kiểm tra mật khẩu trong React.
+
+\subsection{Khởi động, truy xuất từng phần và kết thúc lượt chat}
+Hình~\ref{fig:ui-boot} cho thấy vì sao danh sách dự án có thể đã hiện trong khi lịch sử chat còn đang tải. Khi trở về từ Google, ứng dụng dọn dấu callback khỏi URL và hỏi trạng thái đăng nhập. Giá trị \texttt{oauth=connected} không đủ mở dự án. Nếu đã đăng xuất cục bộ, dấu này chỉ xóa cờ đăng xuất sau khi backend cũng xác nhận.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[state/.style={draw,rounded corners,text width=3.3cm,align=center,minimum height=1cm,inner sep=4pt},every node/.style={font=\small},arr/.style={->,thick}]
+\node[state] (start) at (0,0) {Gắn App\\đọc trạng thái Google};
+\node[state] (gate) at (4.7,0) {Đủ điều kiện\\mở workspace?};
+\node[state] (no) at (9.4,0) {Màn hình kết nối\\báo lỗi hoặc thử lại};
+\node[state] (list) at (4.7,-2.1) {Lấy danh sách dự án};
+\node[state] (err) at (9.4,-2.1) {Báo lỗi danh sách\\cho tải lại};
+\node[state] (ready) at (0,-2.1) {Danh sách sẵn sàng\\cho phép nhắc lịch};
+\node[state,text width=6.0cm] (part) at (2.35,-4) {Tải song song danh tính, provider, tài nguyên và phiên từng dự án; cập nhật riêng từng phần};
+\draw[arr] (start)--(gate); \draw[arr] (gate)--node[above,font=\scriptsize]{không}(no);
+\draw[arr] (gate)--node[right,font=\scriptsize]{có}(list);
+\draw[arr] (list)--node[above,font=\scriptsize]{lỗi}(err); \draw[arr] (list)--node[above,font=\scriptsize]{được}(ready);
+\draw[arr] (ready.south) -- (0,-3.15) -| (part.north);
+\end{tikzpicture}
+\caption{Khởi động giao diện: cổng xác thực khác với trạng thái tải của từng dự án}\label{fig:ui-boot}
+\end{figure}
+
+Lệnh khởi tạo tránh bắt đầu lần thứ hai nếu đang lấy danh sách. Sau khi danh sách về, store giữ tài nguyên hiện có của các dự án còn tồn tại và đặt cờ tải riêng cho tài nguyên, phiên. Khi cập nhật lịch sử, một phiên cục bộ hoặc đang nhận luồng không bị thay ngay bởi dữ liệu cũ hơn. Nếu tải provider thất bại, người dùng có thể thử riêng bước đó; nếu chỉ hỏng lịch sử của một dự án, nút thử lại nằm ở ngăn chat của chính dự án đó.
+
+Với một lượt hỏi, store kiểm tra model đã chọn, lọc tài nguyên theo dự án, ghép các mục được nhắc với các mục được chọn và từ chối nếu tổng vượt 30. Nó hiển thị ngay câu hỏi và ô trả lời đang chờ. Sự kiện \texttt{delta} nối thêm văn bản; \texttt{status} cập nhật tiến trình; \texttt{done} mang mã phiên đã lưu và có thể kèm nháp thư/lịch. Sau đó UI đổi mã phiên tạm sang mã thật và đọc lại dữ liệu bền. Nếu đã nhận \texttt{done} nhưng tải lại thất bại, câu trả lời vẫn hiện kèm cảnh báo; nếu luồng ngắt trước \texttt{done}, phần văn bản đã nhận không phải xác nhận lưu.
+
+\subsection{Nhắc lịch: khi nào trình duyệt thực sự báo?}
+Hình~\ref{fig:ui-remind} mô tả đường đi của một thông báo. API trả các lần diễn ra trên mọi dự án với cờ \texttt{is\_imminent}; frontend không tự tính ngưỡng đến hạn từ đồng hồ đếm ngược của dự án đang mở. Hook chạy một lượt khi đủ điều kiện, sau đó theo chu kỳ 60 giây và khi tab trở lại hiển thị. Nếu đang có yêu cầu hoặc tab đang ẩn thì lượt đó được bỏ qua.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[box/.style={draw,rounded corners,align=center,text width=3.4cm,minimum height=1.05cm,inner sep=4pt},every node/.style={font=\small},arr/.style={->,thick}]
+\node[box] (tick) at (0,0) {Bật hook, hết 60 giây\\hoặc tab hiện lại};
+\node[box] (get) at (4.7,0) {Tab hiện và chưa bận:\\lấy lịch mọi dự án};
+\node[box] (filter) at (9.4,0) {Giữ lần sắp diễn ra\\có khóa chưa thấy};
+\node[box] (warn) at (4.7,-2.1) {Cảnh báo một lần\\trong chuỗi lỗi};
+\node[box] (toast) at (9.4,-2.1) {Ghi khóa đã thấy;\\gộp thành một toast};
+\draw[arr] (tick)--(get); \draw[arr] (get)--node[above,font=\scriptsize]{được}(filter);
+\draw[arr] (get)--node[left,font=\scriptsize]{lỗi}(warn); \draw[arr] (filter)--node[right,font=\scriptsize]{có mục mới}(toast);
+\end{tikzpicture}
+\caption{Luồng nhắc lịch trong tab; danh sách sau lọc rỗng thì không hiển thị toast}\label{fig:ui-remind}
+\end{figure}
+
+Khóa chống lặp ghép mã lần diễn ra và giờ bắt đầu, thay vì dùng tiêu đề; hai buổi cùng tên không vì thế mà loại nhau. UI giữ tập khóa trong bộ nhớ và thử lưu 200 khóa gần nhất vào bộ nhớ phiên của tab. Toast ghi tối đa ba tên, phần còn lại đếm số lượng; lịch có giờ hiển thị theo múi giờ TP.HCM, lịch cả ngày ghi rõ ``cả ngày''. Khi hook ngừng, timer và listener được tháo, kết quả yêu cầu đến muộn bị bỏ qua. Cơ chế này không phải dịch vụ push khi đóng trình duyệt, cũng khác với kiểm tra trạng thái job đồng bộ thư mỗi 5 giây ở ngăn tài nguyên.
+
+\subsection{Màn hình làm việc qua bộ ảnh minh họa}
+Sau màn kết nối, ứng dụng chuyển giữa danh sách và chi tiết dự án. Các chức năng xuất hiện theo ngữ cảnh dưới dạng ngăn, thanh công cụ hoặc hộp thoại thay vì mỗi chức năng chiếm một trang riêng. Hình~\ref{fig:ui-screens} biểu diễn quan hệ chứa/mở, không phải cây URL. Trên màn rộng, việc mở PDF thay ngăn tài nguyên, không mở một dự án mới. Trên màn hẹp, người dùng chuyển ngăn thay vì cố hiển thị song song.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[box/.style={draw,rounded corners,text width=3.35cm,align=center,minimum height=1.05cm,inner sep=4pt},every node/.style={font=\small},arr/.style={->,thick}]
+\node[box] (auth) at (0,0) {Kết nối Google}; \node[box] (projects) at (4.7,0) {Danh sách dự án}; \node[box] (detail) at (9.4,0) {Chi tiết dự án};
+\node[box] (chat) at (0,-2.35) {Chat, chọn model,\\rà soát nháp từ chat};
+\node[box] (res) at (4.7,-2.35) {Ngăn tài nguyên\\hoặc trình xem PDF};
+\node[box] (draft) at (9.4,-2.35) {Hộp nháp dự án;\\cấu hình, thành viên};
+\draw[arr] (auth)--(projects); \draw[arr] (projects)--(detail);
+\draw[thick] (detail.south)--(9.4,-1.1)--(0,-1.1); \draw[arr] (0,-1.1)--(chat); \draw[arr] (4.7,-1.1)--(res); \draw[arr] (9.4,-1.1)--(draft);
+\end{tikzpicture}
+\caption{Điều hướng chính và các thành phần của trang chi tiết dự án}\label{fig:ui-screens}
+\end{figure}
+
+Chuông Inbox nằm trên thanh bên, không thuộc riêng ngăn tài nguyên của một dự án. Từ chuông, người dùng đọc bản xem trước và chọn nhãn rồi mới xác nhận đưa thư ra khỏi Inbox. Trong ngăn tài nguyên, thao tác ``Đồng bộ'' bắt đầu công việc; vòng quan sát định kỳ chỉ đọc công việc đã có. Khi chọn một PDF hoặc mở trích dẫn hợp lệ, trình xem thay đúng ngăn này. Với thư ở trạng thái chưa rõ kết quả, hành động khả dụng chuyển từ gửi sang kiểm tra. Với lịch có xung đột, giao diện yêu cầu lựa chọn rõ trước khi cho duyệt.
+
+Hình~\ref{fig:ui-capture-entry} và~\ref{fig:ui-capture-projects} minh họa màn hình kết nối và danh sách dự án. Hình~\ref{fig:ui-capture-source} cho thấy trích dẫn trong chat mở đúng trang tài liệu mẫu; Hình~\ref{fig:ui-capture-inbox} cho thấy nhãn đích được chọn trước khi xác nhận. Hình~\ref{fig:ui-capture-actions},~\ref{fig:ui-capture-calendar} và~\ref{fig:ui-capture-reminder} phân biệt các điểm rà soát nháp với thông báo nhắc lịch.
+
+Ảnh chụp bằng \texttt{agent-browser} tại \url{http://localhost:3000}. Giao diện được phục vụ từ ứng dụng; phản hồi API được giả lập trong phiên trình duyệt để không lộ dữ liệu thật hoặc ghi vào Gmail, Calendar hay SQLite. Các ảnh minh họa giao diện, không phải kết quả nghiệm thu tích hợp.
+
+\newcommand{\DeskCapture}[4]{%
+  \begin{figure}[htbp]\centering
+  \includegraphics[width=#1\linewidth,height=.47\textheight,keepaspectratio]{assets/screens/#2.png}
+  \caption{#3}\label{#4}
+  \end{figure}%
+}
+\DeskCapture{1}{google-login}{Màn hình DeskHive trước khi kết nối tài khoản Google}{fig:ui-capture-entry}
+\DeskCapture{1}{projects}{Danh sách dự án mẫu với tìm kiếm, sắp xếp và nút tạo dự án}{fig:ui-capture-projects}
+\DeskCapture{1}{pdf-citation}{Hội thoại minh họa và trang PDF mở từ trích dẫn}{fig:ui-capture-source}
+\DeskCapture{.83}{inbox-review}{Xem trước thư và chọn nhãn dự án trước khi xác nhận}{fig:ui-capture-inbox}
+\DeskCapture{.79}{email-draft}{Thẻ rà soát nháp thư với người nhận, tiêu đề, nội dung và nút gửi}{fig:ui-capture-actions}
+\DeskCapture{.86}{calendar-review}{Bước rà soát khung thời gian của nháp lịch khi có xung đột mẫu}{fig:ui-capture-calendar}
+\DeskCapture{.83}{calendar-reminder}{Thông báo sự kiện mẫu sắp diễn ra trong tab đang mở}{fig:ui-capture-reminder}

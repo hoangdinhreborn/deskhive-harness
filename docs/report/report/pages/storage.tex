@@ -1,0 +1,29 @@
+\subsection{Dữ liệu còn lại trên máy chủ}
+
+Trong bản Compose, \texttt{./data} trên máy chủ được gắn vào \texttt{/app/data} của backend. Bảng~\ref{tab:deploy-storage} dùng đường dẫn tính từ \texttt{./data}; \emph{P} là mã dự án và \emph{E} là mã sự kiện. Đây là vị trí mặc định do mã tạo hoặc sử dụng, không phải cam kết mọi thư mục đều có ngay sau cài đặt.
+
+{\small
+\ReportTableWidth{3}
+\begin{longtable}[l]{@{}P{0.31}P{0.34}P{0.35}@{}}
+\caption{Dữ liệu trên máy chủ, phạm vi và lưu ý khi quản trị}\label{tab:deploy-storage}\\
+\toprule
+\textbf{Vị trí trong data} & \textbf{Nội dung và phạm vi} & \textbf{Lưu ý vận hành}\\\midrule\endfirsthead
+\multicolumn{3}{@{}l@{}}{\small Bảng~\ref{tab:deploy-storage} (tiếp theo)}\\
+\toprule
+\textbf{Vị trí trong data} & \textbf{Nội dung và phạm vi} & \textbf{Lưu ý (tiếp)}\\\midrule\endhead
+\midrule\endfoot
+\bottomrule\endlastfoot
+\path{assistant.db} & SQLite dùng chung cho bản cài: dự án, thư đã nhập, chat, văn bản trích PDF, lịch, nhiệm vụ, phản hồi và cấu hình provider. & Không phải chỉ mục có thể dựng lại từ tệp PDF. DB có cả nội dung nghiệp vụ, đường dẫn tới tệp và bí mật provider đã mã hóa.\\
+\path{documents/}\emph{P}\texttt{/} & PDF tải lên lưu theo ID tài liệu. Tên gốc, nội dung, số trang và đoạn trích nằm trong DB. & Mất một trong hai phần có thể khiến vẫn thấy bản tóm tắt nhưng không mở được bản gốc.\\
+\path{documents/} (gốc) & PDF tổng hợp thư được xuất theo tên gồm mã dự án và UUID, không nằm trong thư mục con của dự án. & Bộ xuất cũ dùng đường tương đối thư mục làm việc: trong Compose là \texttt{/app}; khi chạy native phải kiểm tra CWD.\\
+\path{email_attachments/}\emph{P}\texttt{/} & PDF nhập từ Gmail, tên ghép ID bản ghi thư và chỉ số tệp đính kèm. & Chỉ ghi tệp khi nhận được byte; DB giữ tên gốc và metadata.\\
+\path{reports/}\emph{P}\texttt{/} & Báo cáo ngày Markdown, mỗi ngày một tên theo ngày ISO. & Có thể chứa thông tin thư nội bộ; khác báo cáo PDF xuất ở trên.\\
+\path{calendar/} & Bản lịch iCalendar cục bộ theo tên \emph{E}\texttt{.ics}. & Có thể lộ thời gian, nội dung họp; tệp ICS không chứng minh đã ghi sự kiện trên Google.\\
+\path{tokens/} & JSON credentials, hai token Gmail/Calendar, hồ sơ \path{google_account.json}; mặc định dùng chung cho chủ máy. & Token Google là JSON, có thể làm mới; không chuyển cùng mã nguồn. Đường dẫn ba tệp Google có thể cấu hình riêng.\\
+\path{tokens/.master_key} & Khóa Fernet dự phòng đọc/tạo khi cần mã hóa hoặc giải mã bí mật của provider. & Cần đúng khóa khi phục hồi DB. Tách quyền truy cập bản sao khóa; không gửi kèm bản sao DB không được bảo vệ.\\
+\path{deleted_projects/}\emph{P}\texttt{/} & Thư mục tạm chứa tệp đã chuyển ra trong lúc xóa dự án. & Nếu giao dịch DB lỗi, mã cố chuyển lại; sau commit sẽ dọn. Nếu dọn lỗi, thử lại thao tác xóa, không coi đây là kho sao lưu.\\
+\path{processed/}, \path{emails_inbox/} & Vị trí được dự trù trong quy tắc bỏ qua của kho. & Không coi đây là nơi bắt buộc chứa thư đang đồng bộ; luồng Gmail hiện lưu bản ghi vào SQLite và PDF vào thư mục đính kèm.\\
+\path{rl_dataset.jsonl} & Đầu ra mặc định nếu chủ máy chạy công cụ xuất phản hồi để huấn luyện (đường dẫn tính từ CWD). & Có thể chứa dữ liệu dự án. Không tự xuất khi khởi động và không có quy tắc ignore riêng cho tên này.\\
+\end{longtable}}
+
+Khi sao lưu một bản cài, nên dừng backend để SQLite và các tệp liên kết không thay đổi giữa chừng. Phục hồi trên máy tin cậy với cùng ánh xạ đường dẫn và đúng vật liệu khóa; bảo vệ cả bản sao như bản đang chạy. Thư mục \texttt{training/datasets} và \texttt{training/outputs} thuộc công việc huấn luyện riêng, không nằm trong bind mount của ứng dụng.
