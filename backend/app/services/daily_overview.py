@@ -183,10 +183,11 @@ def _build_deterministic_markdown(snap: dict) -> str:
     if highlights:
         lines.append("## Trọng tâm email cần xem")
         for row in highlights:
+            sender = plain(redact(row.sender_name or row.sender_email or row.sender or ""), 6)
             fact = plain(redact(row.issue_description or row.summary or row.full_analysis or ""), 25)
             hint = plain(redact(row.calendar_hint or ""), 8)
             lines.append(
-                f"- **{plain(redact(row.subject or ''), 8)}** ({plain(row.urgency, 2)}): {fact}"
+                f"- {sender + ' · ' if sender else ''}**{plain(redact(row.subject or ''), 8)}** ({plain(row.urgency, 2)}): {fact}"
                 + (f" Mốc trích xuất: {hint}" if hint else "")
             )
         if len(rows) > len(highlights):
@@ -291,6 +292,7 @@ def refresh_daily_overview_with_agent(project_id: str, trigger_event: str) -> di
             "trigger_event": redact(trigger_event),
             "emails_today": [
                 {
+                    "sender": plain(redact(r.sender_name or r.sender_email or r.sender or ""), 6),
                     "subject": plain(redact(r.subject or ""), 14),
                     "urgency": r.urgency,
                     "has_issue": bool(r.has_issue_to_solve),

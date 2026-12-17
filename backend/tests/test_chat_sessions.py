@@ -1,9 +1,8 @@
-import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 from app.main import app
-from app.agents.orchestrator import OrchestratorResponse
+from app.services.chat_runtime import ProjectChatRun, LLMResponse
 
 client = TestClient(app)
 
@@ -44,13 +43,11 @@ def test_chat_session_crud():
     assert res_not_found.status_code == 404
 
 
-@patch("app.api.chat.orchestrator.route_and_execute")
+@patch("app.api.chat.run_project_chat")
 def test_chat_endpoint_persistence(mock_route):
-    mock_route.return_value = OrchestratorResponse(
-        reply="Chào bạn! Tôi có thể giúp gì cho bạn?",
-        intent="general",
-        agents_invoked=["advisor"],
-        thinking_process="Phân tích câu hỏi...",
+    mock_route.return_value = ProjectChatRun(
+        LLMResponse(raw="", content="Chào bạn! Tôi có thể giúp gì cho bạn?", thought="Phân tích câu hỏi..."),
+        [], [], [],
     )
 
     # Gửi tin nhắn đầu tiên (không có session_id) -> Backend tự tạo session mới
@@ -73,14 +70,10 @@ def test_chat_endpoint_persistence(mock_route):
     assert detail["messages"][1]["role"] == "ai"
     assert detail["messages"][1]["content"] == "Chào bạn! Tôi có thể giúp gì cho bạn?"
     assert detail["messages"][1]["thinking_process"] == "Phân tích câu hỏi..."
-    assert "advisor" in detail["messages"][1]["agents_invoked"]
+    assert "PROJECT_CHAT_RUNTIME" in detail["messages"][1]["agents_invoked"]
 
     # Gửi tin nhắn thứ 2 vào cùng session_id
-    mock_route.return_value = OrchestratorResponse(
-        reply="Câu trả lời số 2",
-        intent="general",
-        agents_invoked=["summarizer"],
-    )
+    mock_route.return_value = ProjectChatRun(LLMResponse(raw="", content="Câu trả lời số 2"), [], [], [])
     res2 = client.post("/api/chat", json={"message": "Câu hỏi tiếp theo", "session_id": sess_id})
     assert res2.status_code == 200
     assert res2.json()["session_id"] == sess_id

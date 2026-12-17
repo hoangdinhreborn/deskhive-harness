@@ -574,3 +574,44 @@ def test_inference_rechecks_mailbox_gmail_labels_and_deterministic_state(store, 
         expected = {"label": "labeled", "history": "needs_review", "disabled": "needs_review",
                     "deterministic": "needs_review", "account": "pending"}
         assert notifications(db)["changed"].status == expected[change]
+
+
+def test_manual_sync_routes_member_before_reading_project_label(store, mailbox, monkeypatch):
+    from app.services import email_sync_jobs
+
+    mock, profile, messages, *_ = mailbox
+    with store() as db:
+        pid = project(db, "Alpha", members=["one@example.com"])
+        inbox.set_inbox_settings(db, True)
+        messages["new"] = metadata(subject="[BG-1211] Đề nghị giữ lịch 15 giờ")
+        new_history(mock, profile, "new")
+
+        def import_label(db, project_id, **kwargs):
+            assert project_id == pid
+            assert "Label_A" in messages["new"].label_ids
+            assert notifications(db)["new"].status == "routed"
+            return {"errors": []}
+
+        monkeypatch.setattr(email_sync_jobs, "sync_project_emails", import_label)
+        email_sync_jobs._sync_project_job(db, pid, manual=True)
+        assert db.get(ProjectRecord, pid).inbox_sync_requested_at is None
+        email_sync_jobs._sync_project_job(db, pid, manual=True)
+        mock.route_inbox_message.assert_called_once()
+
+
+def test_manual_sync_reports_expired_gmail_access(store, mailbox, monkeypatch):
+    from app.services import email_sync_jobs
+    from google.auth.exceptions import RefreshError
+
+    mock, *_ = mailbox
+    with store() as db:
+        pid = project(db, "Alpha")
+        inbox.set_inbox_settings(db, True)
+    mock.get_inbox_profile.side_effect = RefreshError("invalid_grant")
+    monkeypatch.setattr(email_sync_jobs, "SessionLocal", store)
+    monkeypatch.setattr(email_sync_jobs, "_jobs", {pid: {"id": "test"}})
+    email_sync_jobs._run(pid, "test", manual=True)
+    job = email_sync_jobs.job_status(pid)
+    assert job["status"] == "error" and job["error_code"] == "gmail_auth"
+    assert "invalid_grant" not in job["error"]
+    mock.route_inbox_message.assert_not_called()

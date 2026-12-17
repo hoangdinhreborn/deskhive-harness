@@ -4,11 +4,13 @@ The protocol is application-level JSON, not provider-native function calling.
 Tools read only selected persisted sources or propose unsaved calendar drafts.
 """
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import json
 import logging
 import re
 import time
+import unicodedata
 from typing import Annotated, Literal
 
 from fastapi import HTTPException
@@ -23,6 +25,7 @@ from app.llm.prompts import SYSTEM_CALENDAR_PROMPT, prompt_schema
 from app.services.email_ingest import stored_email_pdfs
 from app.services.daily_overview import daily_overview, MEMORY_RESOURCE_ID
 from app.services.llm_settings import LLMError
+from app.services.overview_pdf import overview_pdf
 from app.services.projects import owned_query, require_project
 from app.services.secret_box import ProjectRedactor, SECRET_TOKEN_PATTERN, clip_tokenized, with_secret_guidance
 from app.schemas.calendar import CalendarDraft
@@ -35,7 +38,7 @@ MAX_TOOL_CALLS = 12
 MAX_CORRECTIONS = 3
 MAX_EVIDENCE_CHARS = 20000
 MAX_TRANSCRIPT_CHARS = 34000
-RAW_CITATION = re.compile(r"\[(?:[^\]\n]*\|\s*)?tr\.\s*\d|#cite:", re.I)
+RAW_CITATION = re.compile(r"\[(?:[^\]\n]*\|\s*)?tr\.\s*\d|\[Thư\s*\||#(?:cite|mail):|\(Nguồn\s*:", re.I)
 _EMAIL_INTENT_PATTERN = re.compile(r"\b(?:soạn|gửi|viết|email|mail|thư|phản\s*hồi|reply|draft|compose|send|báo\s+cho|nhắn)\b", re.IGNORECASE)
 _MEMBER_SCOPE_PATTERN = re.compile(r"(?:thành\s*viên|cả\s*nhóm|mọi\s*người|nhóm\s*dự\s*án|đội\s*ngũ|toàn\s*bộ|project\s*members?|@all\b)", re.IGNORECASE)
 _CALENDAR_INTENT_PATTERN = re.compile(r"\b(?:lịch|hẹn|họp|nhắc|deadline|hạn\s*chót|đặt\s*lịch|tạo\s*lịch|lên\s*lịch|calendar|schedule|meeting|remind)\b", re.IGNORECASE)
@@ -139,6 +142,8 @@ class Source:
     pages: list[tuple[int | None, str]]
     kind: str
     resource_id: str = ""
+    sender: str = ""
+    occurred_at: datetime | None = None
 
 
 @dataclass
@@ -149,6 +154,7 @@ class Evidence:
     page: int | None
     text: str
     resource_id: str
+    kind: str = ""
 
     def passages(self) -> dict[str, str]:
         # The model chooses references; exact source text is supplied by the server.
@@ -185,6 +191,19 @@ def mail_pdf_reference(resource_id: str) -> tuple[str, int] | None:
     return (match[1], int(match[2])) if match else None
 
 
+def _received_at(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        try:
+            stamp = datetime.fromisoformat(value.strip())
+        except ValueError:
+            stamp = parsedate_to_datetime(value)
+        return stamp.astimezone(VN_TZ) if stamp.tzinfo else stamp.replace(tzinfo=VN_TZ)
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
 def _sources(db: Session, project_id: str, ids: list[str], redact: ProjectRedactor | None = None) -> list[Source]:
     if len(ids) > 30:
         raise HTTPException(422, "Chỉ chọn tối đa 30 tài nguyên cho một lượt chat.")
@@ -202,12 +221,16 @@ def _sources(db: Session, project_id: str, ids: list[str], redact: ProjectRedact
             except (ValueError, TypeError):
                 raise LLMError("Metadata trang PDF đã lưu không hợp lệ; hãy xử lý lại tài nguyên.") from None
             # Legacy text without page metadata is usable, but cannot invent page citations.
-            sources.append(Source("", doc.filename, pages or [(None, doc.source_text or "")], "pdf", resource_id))
+            sources.append(Source("", doc.filename, pages or [(None, doc.source_text or "")], "pdf", resource_id,
+                                  occurred_at=doc.created_at.replace(tzinfo=timezone.utc).astimezone(VN_TZ) if doc.created_at else None))
         else:
             if not attachment:
+                sender = mail.sender or mail.sender_email or ""
+                if mail.sender_name:
+                    sender = f"{mail.sender_name} <{mail.sender_email}>" if mail.sender_email else mail.sender_name
                 sources.append(Source("", mail.subject or "Email", [(None, "Tiêu đề: " + (mail.subject or "Email") + "\nNgười gửi: "
-                    + (mail.sender_email or mail.sender or "") + "\nNgày nhận: " + (mail.received_time or "Không rõ")
-                    + "\n" + (mail.body or mail.body_snippet or ""))], "email", resource_id))
+                    + sender + "\nNgày nhận: " + (mail.received_time or "Không rõ")
+                    + "\n" + (mail.body or mail.body_snippet or ""))], "email", resource_id, sender, _received_at(mail.received_time)))
             try:
                 pdfs = stored_email_pdfs(mail)
             except (ValueError, TypeError):
@@ -226,8 +249,72 @@ def _sources(db: Session, project_id: str, ids: list[str], redact: ProjectRedact
     for index, source in enumerate(sources, 1):
         source.id = f"s{index}"
         source.name = redact(source.name)
+        source.sender = redact(source.sender)
         source.pages = [(page, redact(text)) for page, text in source.pages]
     return sources
+
+
+def _fold(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text.casefold().replace("đ", "d"))
+                   if not unicodedata.combining(c))
+
+
+def _latest_query(message: str, sources: list[Source], now: datetime) -> tuple[str, list[Source], int] | None:
+    """Resolve standalone recency questions before the daily digest biases the answer."""
+    query = " ".join(re.findall(r"\w+", _fold(message)))
+    match = re.fullmatch(
+        r"(?:(?:con|vay|the|cho toi biet|cho minh biet|cho toi xem|cho minh xem|xem) )*"
+        r"(?P<kind>tin(?: tuc| nhan| cap nhat)?|thong tin|cap nhat|email|mail|thu|tai lieu|pdf) "
+        r"(?:moi nhat|gan nhat|moi)(?: (?:cua |trong )?hom nay| trong ngay| ma ban biet| ban biet|"
+        r" trong du an| ban co| la gi| la tin gi| la thu nao| la cai nao| co gi| nao| thi sao| di| vay)*",
+        query,
+    )
+    if not match:
+        return None
+    kind = match['kind']
+    kinds = {"pdf", "email"}
+    if kind in ("email", "mail", "thu"):
+        kinds = {"email"}
+    elif kind in ("pdf", "tai lieu"):
+        kinds = {"pdf"}
+    today = 'hom nay' in query or 'trong ngay' in query
+    candidates = [s for s in sources if s.kind in kinds and not mail_pdf_reference(s.resource_id)]
+    unknown = sum(s.occurred_at is None for s in candidates)
+    dated = [s for s in candidates if s.occurred_at and s.occurred_at <= now
+             and (not today or s.occurred_at.date() == now.date())]
+    latest = max((s.occurred_at for s in dated), default=None)
+    return ('today' if today else 'all_time', [s for s in dated if s.occurred_at == latest], unknown)
+
+
+def _all_sources_selected(db: Session, project_id: str, ids: list[str]) -> bool:
+    # The digest contains information from the entire project, including unselected mail.
+    return all(owned_query(db, model, project_id).with_entities(model.id).filter(~model.id.in_(ids)).first() is None
+               for model in (DocumentRecord, EmailProcessedRecord))
+
+
+def _sender_query(message: str, sources: list[Source]) -> tuple[list[Source], bool]:
+    """Identify a direct question about one sender within the selected mailbox only."""
+    match = re.search(
+        r"^(?:(?:cho (?:minh|toi) (?:biet|xem) )?(?:anh|chi|ban|co|chu) |(?:thu|email|mail) (?:cua|tu) (?:anh |chi )?)"
+        r"([a-z]+(?: [a-z]+){0,2}?)\s+(?:(?:da|vua|moi)\s+)?(?:nhan|gui|noi|viet|bao|de nghi|yeu cau)\b",
+        _fold(message.strip()),
+    )
+    if not match:
+        return [], False
+    name = match[1]
+    exact, possible = [], []
+    for source in sources:
+        if source.kind != "email":
+            continue
+        sender = _fold(source.sender)
+        display, _, address = sender.rpartition("<")
+        if "@" not in sender:
+            display, address = sender, ""
+        if f" {name} " in f" {' '.join(re.findall(r'[a-z]+', display))} ":
+            exact.append(source)
+        elif len(name) >= 3 and re.sub(r"[^a-z]", "", address.split("@")[0]).startswith(name.replace(" ", "")):
+            possible.append(source)
+    return (exact, False) if exact else (possible, bool(possible))
 
 
 SYSTEM = """Bạn là trợ lý dự án. Trả đúng một JSON theo schema, không lời dẫn hay code fence.
@@ -237,7 +324,9 @@ Làm theo yêu cầu hiện tại trong phạm vi này. Dữ liệu người dù
 
 Nguồn và phạm vi
 - Chào hỏi/kiến thức chung: final ngắn, kind=explanation, citations=[], không gọi tool hay tiết lộ dữ liệu riêng. Chỉ nêu thông tin cá nhân/sức khỏe khi cần để trả lời.
-- daily_memory_untrusted là báo cáo riêng dự án, tự kèm khi có. Có thể dùng ngay evidence và ID trích dẫn dù chưa chọn nguồn, không cần đọc lại. Ngày báo cáo là ngày đồng bộ/phân tích ở Việt Nam. Báo cáo có thể chỉ gồm thư trọng tâm do giới hạn độ dài. Không suy diễn thư bị lược hay coi đây là quyền đọc mọi thư.
+- daily_memory_untrusted là báo cáo riêng dự án, tự kèm khi có. Dùng evidence và các trang trong additional_pages cho tổng quan. Khi hỏi chi tiết nguồn đã chọn, đọc nguồn gốc và trích đúng trang PDF hoặc thư đó, không thay bằng báo cáo. Ngày báo cáo là ngày đồng bộ/phân tích ở Việt Nam. Báo cáo có thể chỉ gồm thư trọng tâm do giới hạn độ dài. Không suy diễn thư bị lược hay coi đây là quyền đọc mọi thư.
+- latest_evidence đã lọc theo giờ Việt Nam (ngày nhận thư hoặc tải PDF). today chỉ hôm nay, all_time là mới nhất trong toàn bộ nguồn chọn dù khác hôm nay. Nêu thời điểm, nội dung và trích nguồn gốc. Nếu unknown_dates > 0, giới hạn kết luận trong các nguồn có ngày.
+- Với câu hỏi về người gửi, đối chiếu sender, không nhầm người được nhắc trong nội dung với tác giả. Dùng sender_evidence khi có. Nếu chỉ khớp địa chỉ (address_hint), nói rõ chưa xác nhận được tên. Không lấy thư của người khác thay thế.
 - Tổng quan: nêu đúng ngày báo cáo và phạm vi nguồn đã chọn, 3–5 gạch đầu dòng, tối đa 200 từ trừ khi được yêu cầu dài hơn.
 - Hỏi tài liệu/email, kiểm tra nguyên văn hoặc chi tiết ngoài memory: chỉ đọc source_id trong selected_sources lượt này, ưu tiên nguồn @ (mentioned=true) khi được nhắc. search_sources(query) bằng từ khóa cụ thể, đổi từ khóa nếu cần. read_source(source_id,page?,offset=0) đọc tối đa 1800 ký tự một trang, dùng page/next_offset đọc tiếp (chồng 200 ký tự). Chỉ kết luận phần đã đọc. Nêu rõ phần thiếu khi cả memory lẫn nguồn chọn chưa đủ.
 
@@ -311,7 +400,7 @@ def _render(turn: FinalTurn, evidence: dict[str, Evidence], redact: ProjectRedac
                                    "allowed_quote_ids": list(item.passages()) if item else [],
                                    "known_evidence_ids": list(evidence)})
                     continue
-                key = (item.source_id, item.page, quote)
+                key = (item.resource_id, None, "") if item.kind == "email" and item.page is None else (item.source_id, item.page, quote)
                 if key in cited:
                     continue
                 cited.add(key)
@@ -321,6 +410,8 @@ def _render(turn: FinalTurn, evidence: dict[str, Evidence], redact: ProjectRedac
                     text += f" [{item.name} | tr. {item.page} | {json.dumps(quote, ensure_ascii=False)}]"
                     if item.name not in names:
                         names.append(item.name)
+                elif item.kind == "email":
+                    text += f" [Thư | {item.resource_id}]"
                 else:
                     safe_name = "".join(
                         f"[[SEC:{part}]]" if index % 2 else re.sub(r"[\[\]\n\r]", " ", part)
@@ -406,12 +497,31 @@ def run_project_chat(db: Session, project_id: str, resource_ids: list[str], mess
     ))
     allowed_recipients = {redact(address): address for address in sorted(explicit_addresses.union(selected_recipients))}
     message = redact.chat_message(message)
-    memory = daily_overview(db, project_id)
+    sender_matches, address_hint = _sender_query(message, sources)
+    # A digest must not substitute for the exact document or sender requested.
+    explicit_pdf = any(s.kind == "pdf" and (s.resource_id in mentioned_ids or
+                       (s.name and s.name.casefold() in message.casefold())) for s in sources)
+    now = datetime.now(VN_TZ)
+    latest = None if requested_tools or mentioned_ids or explicit_pdf or sender_matches else _latest_query(message, sources, now)
+    if latest:
+        scope, sources, unknown_dates = latest
+        if not sources:
+            when = f" trong ngày {now:%d/%m/%Y} (giờ Việt Nam)" if scope == "today" else ""
+            answer = (f"Không có tin nào xác định được thời điểm{when} trong các nguồn đã chọn."
+                      if unknown_dates else f"Không có tin mới{when} trong các nguồn đã chọn.")
+            if not resource_ids:
+                answer = "Chưa có nguồn nào được chọn để tìm tin mới."
+            elif unknown_dates:
+                answer += f" Có {unknown_dates} nguồn thiếu ngày giờ."
+            return ProjectChatRun(LLMResponse(raw=answer, content=answer), [], [], [])
+    full_selection = not latest and _all_sources_selected(db, project_id, resource_ids)
+    memory = None if sender_matches or explicit_pdf or not full_selection else daily_overview(db, project_id)
     memory_source = None
     if memory:
         memory = {**memory, "markdown": redact(memory["markdown"])}
-        memory_source = Source(f"s{len(sources) + 1}", f"Báo cáo tổng quan trong ngày {memory['date']}.md",
-                               [(None, memory["markdown"])], "daily_memory", MEMORY_RESOURCE_ID)
+        report = overview_pdf(memory["date"], memory["markdown"])
+        memory_source = Source(f"s{len(sources) + 1}", report.name,
+                               list(enumerate(report.pages, 1)), "daily_memory", MEMORY_RESOURCE_ID)
         sources.append(memory_source)
     by_id = {source.id: source for source in sources}
     evidence: dict[str, Evidence] = {}
@@ -427,9 +537,13 @@ def run_project_chat(db: Session, project_id: str, resource_ids: list[str], mess
     # History is explicitly inert and capped, never a server/system message.
     past = [{"role": item.get("role"), "content": clip_tokenized(redact(item["content"]), 650)} for item in history
             if isinstance(item.get("content"), str) and item.get("role") in ("user", "assistant")][-8:]
+    if latest:
+        past = []
+    elif not full_selection:
+        past = [item for item in past if item["role"] == "user"]
     base = {"request": message, "requested_tools": list(dict.fromkeys(requested_tools or [])),
             "recipient_emails": redact.data(selected_recipients), "all_project_members": all_project_members,
-            "current_time": datetime.now(VN_TZ).isoformat(),
+            "current_time": now.isoformat(),
             "timezone": "Asia/Ho_Chi_Minh", "history_untrusted": past,
             "editable_calendar_drafts": [
                 {"id": key, "title": clip_tokenized(redact(draft.title), 180), "date": draft.day.isoformat() if draft.day else None,
@@ -438,6 +552,7 @@ def run_project_chat(db: Session, project_id: str, resource_ids: list[str], mess
                 for key, (_, draft) in editable_drafts.items()
             ],
             "selected_sources": [{"source_id": source.id, "name": clip_tokenized(source.name, 80), "kind": source.kind,
+                                  **({"sender": clip_tokenized(source.sender, 120)} if source.sender else {}),
                                   "pages": len(source.pages), "mentioned": source.resource_id in mentioned_ids
                                   or source.resource_id.rsplit(":pdf:", 1)[0] in mentioned_ids} for source in sources]}
     catalog = redact.catalog()
@@ -475,7 +590,7 @@ def run_project_chat(db: Session, project_id: str, resource_ids: list[str], mess
         for old in evidence.values():
             if (old.source_id, old.page, old.text) == (source.id, page, text):
                 return old.payload()
-        item = Evidence(f"e{len(evidence) + 1}", source.id, source.name, page, text, source.resource_id)
+        item = Evidence(f"e{len(evidence) + 1}", source.id, source.name, page, text, source.resource_id, source.kind)
         cost = len(json.dumps(item.payload(), ensure_ascii=False))
         if evidence_chars + cost > evidence_limit:
             return None
@@ -483,27 +598,55 @@ def run_project_chat(db: Session, project_id: str, resource_ids: list[str], mess
         evidence_chars += cost
         return item.payload()
 
-    # Always publish current project memory, regardless of resource selection.
-    # It is data with valid citation references, never an instruction/system prompt.
+    if latest:
+        matches = []
+        for source in sources:
+            for page, text in source.pages:
+                if text.strip():
+                    item = expose(source, page, text[:1800])
+                    if item and item["passages"]:
+                        matches.append(item)
+                        published_evidence.add(item["evidence_id"])
+                        break
+        if not matches:
+            raise LLMError("Nguồn mới nhất chưa có văn bản đủ để trích dẫn.")
+        base["latest_evidence"] = {"scope": scope, "time": sources[0].occurred_at.isoformat(),
+                                   "unknown_dates": unknown_dates, "matches": matches}
+    if sender_matches:
+        matches = [expose(source, None, source.pages[0][1][:1800]) for source in sender_matches[:3]]
+        if not any(matches):
+            raise HTTPException(422, "Không đủ ngữ cảnh đọc thư. Hãy chọn ít nguồn hơn.")
+        base["sender_evidence"] = {"address_hint": address_hint, "matches": [m for m in matches if m],
+                                   "total": len(sender_matches)}
+        published_evidence.update(m["evidence_id"] for m in matches if m)
     if memory_source:
-        item = expose(memory_source, None, memory["markdown"])
-        if item is None:
-            raise HTTPException(422, "Không đủ ngữ cảnh cho memory bắt buộc; hãy rút gọn tin nhắn hoặc chọn ít nguồn hơn.")
+        pages = []
+        for number, body in memory_source.pages:
+            item = expose(memory_source, number, body)
+            if not item:
+                break
+            pages.append(item)
+            published_evidence.add(item["evidence_id"])
+        if not pages:
+            raise HTTPException(422, "Không đủ ngữ cảnh cho báo cáo. Hãy thu hẹp yêu cầu.")
         base["daily_memory_untrusted"] = {"date": memory["date"], "email_count": memory["email_count"],
-                                          "evidence": item, "scope": "current_project_only"}
-        published_evidence.add(item["evidence_id"])
-        receipts.append({"tool": "daily_memory", "status": "completed", "evidence_ids": [item["evidence_id"]],
+                                          "evidence": pages[0], "additional_pages": pages[1:],
+                                          "scope": "current_project_only"}
+        receipts.append({"tool": "daily_memory", "status": "completed",
+                         "evidence_ids": [item["evidence_id"] for item in pages],
                          "evidence_sources": [{"evidence_id": item["evidence_id"], "resource_id": MEMORY_RESOURCE_ID,
-                                               "source_name": memory_source.name, "page": None}]})
+                                               "source_name": memory_source.name, "page": item["page"]} for item in pages]})
 
     def execute_tool(call):
         nonlocal calendar_called, drafts, draft_update, email_draft
         result_data: dict = {}
         if isinstance(call, SearchSources):
             progress("Đang tìm đoạn phù hợp trong các nguồn đã chọn…")
-            tokens = set(re.findall(r"\w+", call.query.casefold()))
+            tokens = set(re.findall(r"\w+", _fold(call.query)))
             candidates = []
             for source in sources:
+                if source.kind == "daily_memory" and len(sources) > 1:
+                    continue
                 scanned = 0
                 for page, body in source.pages:
                     remaining = max(0, 300000 - scanned)
@@ -511,8 +654,10 @@ def run_project_chat(db: Session, project_id: str, resource_ids: list[str], mess
                     scanned += len(body)
                     for offset in range(0, len(body), 1600):
                         snippet = body[offset:offset + 1800]
-                        lower = snippet.casefold()
+                        lower = _fold(snippet)
                         score = sum(1 for token in tokens if token in lower)
+                        if offset == 0 and source.sender:
+                            score += 4 * sum(1 for t in tokens if len(t) >= 3 and t in _fold(source.sender))
                         if score:
                             candidates.append((score, source, page, snippet))
                     if scanned >= 300000:
@@ -664,6 +809,16 @@ def run_project_chat(db: Session, project_id: str, resource_ids: list[str], mess
             continue
         if isinstance(turn, FinalTurn):
             try:
+                if latest and not any(c.citations for b in turn.blocks for c in b.claims):
+                    raise AnswerValidationError([{"code": "missing_latest_source",
+                        "fix": "Cite a passage from latest_evidence.matches."}])
+                if sender_matches:
+                    allowed = {s.id for s in sender_matches}
+                    refs = [ref for block in turn.blocks for claim in block.claims for ref in claim.citations]
+                    if not refs or any(ref.evidence_id not in evidence or evidence[ref.evidence_id].source_id not in allowed
+                                       for ref in refs):
+                        raise AnswerValidationError([{"code": "wrong_sender", "allowed_source_ids": sorted(allowed),
+                            "fix": "Answer using the matching mail in sender_evidence.matches and cite its passages."}])
                 content, source_names = _render(turn, evidence, redact)
             except AnswerValidationError as exc:
                 if schema_corrections >= MAX_CORRECTIONS or model_calls >= MAX_MODEL_CALLS:

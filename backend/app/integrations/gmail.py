@@ -329,7 +329,7 @@ class GmailService:
                 self._save_creds(creds)
                 return creds
             except Exception as exc:
-                logger.warning(f"Làm mới token Gmail thất bại: {exc}. Cần xác thực lại.")
+                logger.warning("Gmail token refresh failed (%s)", type(exc).__name__)
                 return None
         return None
 
@@ -652,7 +652,7 @@ class GmailService:
             lambda s: s.users().messages().send(userId="me", body=payload).execute(num_retries=0), max_retries=0)
         if not result.get("id"):
             raise RuntimeError("Gmail chưa trả Message ID xác nhận gửi.")
-        return {"message_id": result["id"], "thread_id": result.get("threadId")}
+        return {"message_id": result["id"], "thread_id": result.get("threadId"), "label_ids": result.get("labelIds", [])}
 
     def reply_headers(self, message_id: str) -> dict:
         clean_id = message_id.removeprefix("gmail-")
@@ -702,7 +702,7 @@ class GmailService:
             "provider": "gmail",
             "message_id": sent.get("message_id"),
             "thread_id": sent.get("thread_id"),
-            "label_ids": sent.get("labelIds", []),
+            "label_ids": sent.get("label_ids", []),
         }
 
     def fetch_unread_emails(
@@ -890,8 +890,8 @@ class GmailService:
             res = self._execute_with_retry(lambda s: s.users().labels().list(userId="me").execute())
             return res.get("labels", [])
         except Exception as exc:
-            logger.warning(f"Lỗi khi lấy danh sách nhãn Gmail: {exc}")
-            return []
+            logger.warning("Gmail label lookup failed (%s)", type(exc).__name__)
+            raise
 
     def get_or_create_label(self, label_name: str) -> Optional[str]:
         """Finds existing Gmail label by name or creates it if not found with SSL auto-recovery."""

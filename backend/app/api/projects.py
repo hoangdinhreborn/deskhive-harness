@@ -11,6 +11,7 @@ from app.schemas.project import ProjectCreate, ProjectSecretCreate, ProjectSecre
 from app.services.projects import require_project
 from app.services.email_ingest import email_payload, saved_email_context
 from app.services.daily_overview import daily_overview
+from app.services.overview_pdf import overview_pdf
 from app.services.project_deletion import delete_project_data
 from app.services import secret_box
 
@@ -103,6 +104,20 @@ def restore_project(project_id: str, db: Session = Depends(get_db)):
     raise HTTPException(410, "Dự án được xóa vĩnh viễn cùng dữ liệu; không hỗ trợ hoàn tác.")
 
 
+@router.get("/{project_id}/emails/{email_id}/source")
+def mail_source(project_id: str, email_id: str, response: Response, db: Session = Depends(get_db)):
+    require_project(db, project_id)
+    mail = db.query(EmailProcessedRecord).filter_by(project_id=project_id, id=email_id).first()
+    if not mail:
+        raise HTTPException(404, "Không tìm thấy thư trong dự án.")
+    response.headers["Cache-Control"] = "private, no-store"
+    redact = secret_box.ProjectRedactor(db, project_id)
+    return {"sender": redact(mail.sender or mail.sender_email or ""),
+            "received": redact(mail.received_time or ""),
+            "body": redact(mail.body or mail.body_snippet or ""),
+            "snippet": not bool(mail.body)}
+
+
 @router.get("/{project_id}/resources")
 def list_resources(project_id: str, include_pages: bool = False, db: Session = Depends(get_db)):
     require_project(db, project_id)
@@ -122,8 +137,12 @@ def list_resources(project_id: str, include_pages: bool = False, db: Session = D
         payload["constraint_history"] = redactor.data(payload["constraint_history"])
         return payload
 
+    overview = daily_overview(db, project_id)
+    if overview:
+        pdf = overview_pdf(overview["date"], redactor(overview["markdown"]))
+        overview = {**overview, "pdf_pages": len(pdf.pages), "pdf_version": pdf.version}
     return {
-        "daily_overview": daily_overview(db, project_id),
+        "daily_overview": overview,
         "documents": [{"id": d.id, "filename": d.filename, "total_pages": d.total_pages,
                        "summary": redactor(d.full_markdown or d.executive_summary or ""), "file_size": d.file_size,
                        "has_file": bool(d.file_path), "pages": redactor.data(json.loads(d.pages_json or "[]")) if include_pages else [],
@@ -189,3 +208,15 @@ def scan_secrets(project_id: str, response: Response, db: Session = Depends(get_
     require_project(db, project_id)
     response.headers["Cache-Control"] = "no-store"
     return {"added_count": added, "secrets": secret_box.list_project_secrets(db, project_id)}
+
+
+@router.get("/{project_id}/overview.pdf")
+def project_overview_pdf(project_id: str, version: str, db: Session = Depends(get_db)):
+    require_project(db, project_id)
+    overview = daily_overview(db, project_id)
+    if not overview:
+        raise HTTPException(404, "Chưa có báo cáo.")
+    pdf = overview_pdf(overview["date"], secret_box.ProjectRedactor(db, project_id)(overview["markdown"]))
+    if pdf.version != version:
+        raise HTTPException(409, "Báo cáo đã thay đổi. Vui lòng tải lại tài nguyên.")
+    return Response(pdf.content, media_type="application/pdf", headers={"Cache-Control": "private, no-store"})

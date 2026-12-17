@@ -61,7 +61,7 @@ export function SafeMarkdown({ components, remarkPlugins, secrets = EMPTY_SECRET
           return (
             <a
               href={href}
-              target="_blank"
+              target={href?.startsWith('#') ? undefined : '_blank'}
               rel="noopener noreferrer"
               className="text-[var(--accent-ink)] hover:underline"
               {...linkProps}

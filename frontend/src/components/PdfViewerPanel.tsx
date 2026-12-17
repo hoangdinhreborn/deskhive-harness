@@ -45,7 +45,7 @@ export function PdfViewerPanel({
   isWide = false,
   onToggleWide,
 }: PdfViewerPanelProps) {
-  const closePdfViewer = useWorkspaceStore((s) => s.closePdfViewer);
+  const closeSourceViewer = useWorkspaceStore((s) => s.closeSourceViewer);
   const themeMode = useWorkspaceStore((s) => s.themeMode);
 
   const viewerRef = useRef<PDFViewerHandle | null>(null);
@@ -271,7 +271,7 @@ export function PdfViewerPanel({
                 : 'Đóng chế độ xem PDF và quay lại Tài nguyên'
             }
             aria-label="Đóng chế độ xem PDF"
-            onClick={closePdfViewer}
+            onClick={closeSourceViewer}
             className="size-8 p-0 shrink-0 rounded-[var(--ds-radius-sm)] bg-transparent text-[var(--text-muted)] hover:bg-[var(--surface-card-hover)] hover:text-[var(--text)] flex items-center justify-center transition-colors cursor-pointer"
           >
             <IconX size={18} stroke={1.75} />

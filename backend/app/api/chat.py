@@ -298,7 +298,10 @@ def stream_project_chat(request: ChatRequest, project_id: str = Depends(project_
     if request.session_id and not owned_query(db, ChatSessionRecord, project_id).filter_by(id=request.session_id).first():
         raise HTTPException(404, "Không tìm thấy phiên trò chuyện trong dự án.")
     for resource_id in set(request.resource_ids):
-        if not any(owned_query(db, model, project_id).filter_by(id=resource_id).first() for model in (DocumentRecord, EmailProcessedRecord)):
+        attachment = mail_pdf_reference(resource_id)
+        owner_id = attachment[0] if attachment else resource_id
+        models = (EmailProcessedRecord,) if attachment else (DocumentRecord, EmailProcessedRecord)
+        if not any(owned_query(db, model, project_id).with_entities(model.id).filter(model.id == owner_id).first() for model in models):
             raise HTTPException(404, "Nguồn ngữ cảnh không thuộc dự án.")
     queue, closed = Queue(maxsize=128), Event()
 

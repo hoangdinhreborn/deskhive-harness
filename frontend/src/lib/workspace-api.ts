@@ -67,7 +67,7 @@ const pdfMetadataSchema = z.object({
 const solutionSchema = z.object({ id: z.string(), title_markdown: z.string(), pros_cons_markdown: z.string() });
 const urgencySchema = z.enum(['Thấp', 'Trung bình', 'Cao', 'Khẩn cấp']);
 const resourcesSchema = z.object({
-  daily_overview: z.object({ date: z.string(), markdown: z.string(), email_count: z.number().int().nonnegative(),
+  daily_overview: z.object({ pdf_pages: z.number().int().positive().optional(), pdf_version: z.string().optional(), date: z.string(), markdown: z.string(), email_count: z.number().int().nonnegative(),
     highlight_ids: z.array(z.string()), max_words: z.number().int().positive(),
     is_updating: z.boolean().optional().default(false) }).nullable(),
   documents: z.array(z.object({ id: z.string(), filename: z.string(), total_pages: z.number(), summary: z.string(),
@@ -123,7 +123,7 @@ const syncResultSchema = z.object({ total_checked: z.number(), new_processed: z.
   ambiguous_messages: z.array(pendingRouteSchema), errors: z.array(z.object({ message_id: z.string(), step: z.string(), message: z.string() })),
 });
 const syncJobSchema = z.object({ id: z.string().nullable(), status: z.enum(['idle', 'queued', 'running', 'complete', 'error']),
-  result: syncResultSchema.nullable(), error: z.string().nullable() });
+  result: syncResultSchema.nullable(), error: z.string().nullable(), error_code: z.string().optional() });
 export const startEmailSync = async (projectId: string) => syncJobSchema.parse(await request(scoped('/api/emails/sync-jobs', projectId), { method: 'POST', signal: AbortSignal.timeout(15_000) }));
 export const readEmailSync = async (projectId: string) => syncJobSchema.parse(await request(scoped('/api/emails/sync-jobs/current', projectId), { signal: AbortSignal.timeout(15_000) }));
 export const routeMailToProject = (projectId: string, messageId: string) =>
