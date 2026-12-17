@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f2eb;color:#203a34;font:16px/1.55 Arial,sans-serif}main{max-width:790px;margin:auto;padding:32px 20px 64px}h1,h2{font-family:Georgia,serif;line-height:1.2;margin:0}h1{font-size:clamp(28px,5vw,42px)}h2{font-size:26px}form,section{border-top:1px solid #acc3b8;padding:22px 0;margin:12px 0}.from{margin:4px 0 16px}label{display:block;font-weight:bold;margin:14px 0 5px}select,input,textarea,button{font:inherit;color:inherit;border:1px solid #889e93;border-radius:5px}input,select,textarea{width:100%;background:#fffcf7;padding:9px}textarea{min-height:245px;line-height:1.56;resize:vertical}.copy{display:flex;gap:6px}.copy button{white-space:nowrap}button{background:#edece2;padding:8px 12px;cursor:pointer}.primary{margin-top:16px;background:#195443;color:#fff;border:0;font-weight:bold}.attachment{background:#e6efe8;border-left:3px solid #1a5c48;padding:12px;margin-top:18px}.attachment a{overflow-wrap:anywhere;color:#12543e}.status{min-height:1.4em}a{color:#155640}section[hidden]{display:none}@media(max-width:500px){.copy{display:grid}.copy button{justify-self:start}main{padding:22px 14px}}
 </style><main><h1>Soạn thư demo trong Gmail</h1>
-<p>Chọn thư của mình và nhập địa chỉ người điều phối. Gmail sẽ mở cửa sổ soạn thư. Kiểm tra tài khoản gửi và gắn PDF nếu thư có chứng từ.</p>
+<p>Chọn thư của mình và kiểm tra địa chỉ người điều phối đã điền sẵn. Gmail sẽ mở cửa sổ soạn thư. Kiểm tra tài khoản gửi và gắn PDF nếu thư có chứng từ.</p>
 <form><label for="mail">Thư cần chuẩn bị</label><select id="mail"><option value="0">01A · Sếp Loan · Giao đầu mối nhận 12 kiện tại kho A</option>
 <option value="1">01B · Anh Hiền · Đã chuẩn bị phiếu nhận tại cửa số 2</option>
 <option value="2">02 · Anh Hiền · Phụ lục tiếp nhận lô 12 kiện</option>
@@ -11,7 +11,7 @@
 <option value="5">05 · Anh Hiền · Kiểm đếm theo ảnh, còn một kiện chờ xác nhận</option>
 <option value="6">06 · Sếp Loan · Xin bản tổng hợp trước cuộc trao đổi với khách</option>
 <option value="7">07 · Anh Hiền · Chuyển sếp Loan phiếu đối chiếu nội bộ</option></select>
-<label for="recipient">Gmail của người điều phối (người nhận)</label><input id="recipient" type="email" required placeholder="Nhập hộp thư dùng để đăng nhập dự án">
+<label for="recipient">Gmail của người điều phối (người nhận)</label><input id="recipient" type="email" required value="thanhvinhnguyen4590@gmail.com" placeholder="Nhập hộp thư dùng để đăng nhập dự án">
 <button class="primary">Soạn trong Gmail ↗</button></form><section data-sender="hongloand2004@gmail.com" >
 <h2>Sếp Loan</h2><p class="from">hongloand2004@gmail.com</p>
 <label for="s0">Tiêu đề</label><div class="copy"><input id="s0" readonly value="[BG-1211] Giao đầu mối nhận 12 kiện tại kho A"><button type="button" data-copy="s0">Sao chép tiêu đề</button></div>
@@ -113,14 +113,20 @@ Hiền</textarea>
 <p class="status" role="status" aria-live="polite"></p>
 <p>Nếu Gmail mở hộp thư đến, hãy chọn đúng tài khoản, bấm <strong>Soạn thư</strong>, điền người nhận và dùng hai nút sao chép ở trên.</p>
 </main><script>
+const gmailAccountBySender = {
+ 'hongloand2004@gmail.com': 4,
+ 'hoangquy3001@gmail.com': 1,
+ 'thanhhien00000005@gmail.com': 3,
+};
 const articles = [...document.querySelectorAll('section')];
 const picker = document.getElementById('mail');
 const statusLine = document.querySelector('.status');
 picker.addEventListener('change',()=>{articles.forEach((s,i)=>s.hidden=i!==picker.selectedIndex);statusLine.textContent='';});
 document.querySelector('form').addEventListener('submit',e=>{
  e.preventDefault();const section=articles[picker.selectedIndex];
- const url=new URL('https://mail.google.com/mail/');
- url.search=new URLSearchParams({view:'cm',fs:'1',authuser:section.dataset.sender,to:document.getElementById('recipient').value.trim(),su:section.querySelector('input').value,body:section.querySelector('textarea').value}).toString();
+ const account = gmailAccountBySender[section.dataset.sender];
+ const url = new URL(`https://mail.google.com/mail/u/${account}/`);
+ url.search=new URLSearchParams({view:'cm',fs:'1',to:document.getElementById('recipient').value.trim(),su:section.querySelector('input').value,body:section.querySelector('textarea').value}).toString();
  window.open(url.href,'_blank','noopener,noreferrer');
 });
 document.addEventListener('click',async e=>{

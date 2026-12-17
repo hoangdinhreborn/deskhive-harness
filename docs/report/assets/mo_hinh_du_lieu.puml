@@ -1,0 +1,73 @@
+@startuml
+!pragma layout smetana
+left to right direction
+skinparam defaultFontName DejaVu Sans
+skinparam shadowing false
+skinparam linetype ortho
+skinparam ArrowColor #345264
+skinparam class {
+ BackgroundColor #edf3f5
+ BorderColor #345264
+}
+entity projects {
+  * id
+  --
+  title
+  mail_label_id
+}
+entity documents {
+  * id
+  --
+  project_id
+  pages_json
+}
+entity emails_processed {
+  * id
+  --
+  project_id
+  provider_message_id
+  pdf_metadata_json
+}
+entity project_secrets {
+  * id
+  --
+  project_id
+  key
+  encrypted_value
+}
+entity chat_sessions {
+  * id
+  --
+  project_id
+}
+entity chat_messages {
+  * id
+  --
+  session_id
+  metadata_json
+}
+entity calendar_drafts {
+  * id
+  --
+  project_id
+  session_id
+  approved_event_id
+}
+entity calendar_events {
+  * id
+  --
+  project_id
+  draft_id
+  google_event_id
+}
+projects ||--o{ project_secrets
+projects |o--o{ documents
+projects |o--o{ emails_processed
+projects |o--o{ chat_sessions
+chat_sessions ||--o{ chat_messages
+projects ||--o{ calendar_drafts
+projects |o--o{ calendar_events
+chat_sessions |o--o{ calendar_drafts
+calendar_drafts |o--o{ calendar_events : draft_id
+calendar_events |o..o{ calendar_drafts : approved_event_id
+@enduml

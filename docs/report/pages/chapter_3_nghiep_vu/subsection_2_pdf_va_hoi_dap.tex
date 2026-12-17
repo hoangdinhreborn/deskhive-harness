@@ -1,0 +1,11 @@
+\section{Tóm tắt PDF và hỏi đáp theo nguồn}
+Người dùng tải PDF lên hoặc lấy PDF đính kèm từ thư đã đồng bộ. Backend
+trích văn bản từng trang, lưu thông tin nguồn và tạo bản tóm tắt. Với tài
+liệu dài, hệ thống tóm tắt từng đoạn rồi tổng hợp. Người đặt câu hỏi chọn tài
+nguyên trong dự án. Giao diện hiển thị trích dẫn có thể mở lại trang PDF.
+
+Tệp sai định dạng hoặc vượt giới hạn bị từ chối. Với trang ảnh không có lớp
+văn bản, hệ thống cần nhận dạng ký tự quang học (OCR) để trích nội dung.
+Khi bằng chứng chưa đủ, lượt chat phải giới hạn câu trả lời ở phần có thể
+đối chiếu hoặc thông báo thiếu nguồn
+(xem \codelink{services/chat_runtime.py}).

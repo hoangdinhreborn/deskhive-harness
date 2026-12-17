@@ -569,23 +569,25 @@ def _run_ai_job(db: Session, original: GmailInboxProfile, job: _AIJob) -> None:
         _process(db, profile, catalog, item, latest, ai_label=label_id)
 
 
-def poll_inbox(db: Session) -> None:
-    """Discover new notifications and process non-AI decisions."""
-    if not _write_lock.acquire(blocking=False):
-        return
-    try:
-        if not _any_enabled(db):
-            return
-        db.rollback()
-        since = datetime.utcnow()
-        profile = current_profile(fresh=True)
-        if profile is not None:
+def refresh_inbox(db: Session) -> None:
+    """Serialize discovery with routing writes, never skip a scan when AI holds the lock."""
+    with _write_lock:
+        try:
+            if not _any_enabled(db):
+                return
+            db.rollback()
+            since = datetime.utcnow()
+            profile = gmail_service.get_inbox_profile(fresh=True)
             _poll_mailbox(db, profile, account_key(profile), since)
+        finally:
+            db.rollback()
+
+
+def poll_inbox(db: Session) -> None:
+    try:
+        refresh_inbox(db)
     except Exception as exc:
         logger.warning("Inbox poll postponed (%s)", type(exc).__name__)
-    finally:
-        db.rollback()
-        _write_lock.release()
 
 
 def poll_ai(db: Session) -> None:

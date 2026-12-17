@@ -158,7 +158,7 @@ export function ProjectDraftsDialog({
   const chatSessions = useWorkspaceStore((s) => s.chatSessions);
   const openChatSession = useWorkspaceStore((s) => s.openChatSession);
   const setRightTabOpen = useWorkspaceStore((s) => s.setRightTabOpen);
-  const closePdfViewer = useWorkspaceStore((s) => s.closePdfViewer);
+  const closeSourceViewer = useWorkspaceStore((s) => s.closeSourceViewer);
   const setResourceToolbarTab = useWorkspaceStore((s) => s.setResourceToolbarTab);
   const deleteCalendarDraft = useWorkspaceStore((s) => s.deleteCalendarDraft);
   const deleteChatEmailDraft = useWorkspaceStore((s) => s.deleteChatEmailDraft);
@@ -298,7 +298,7 @@ export function ProjectDraftsDialog({
   }, [detail, activeEmailDetail, activeSolutionDetail]);
 
   const handleOpenResourceSolution = (resourceId: string) => {
-    closePdfViewer();
+    closeSourceViewer();
     setRightTabOpen(true);
     setResourceToolbarTab(resourceId, 'solution');
     onClose();

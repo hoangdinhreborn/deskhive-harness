@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.services.projects import owned_query, project_scope
 from app.agents.solution_agent import solution_agent
-from app.database.database import get_db
+from app.api.streaming import streamed_json
+from app.database.database import SessionLocal, get_db
 from app.database.models import DocumentRecord, EmailProcessedRecord, SolutionRecord
 from app.schemas.solution import RefineSolutionsRequest, ResourceSolutionsResponse
 from app.services.daily_overview import trigger_daily_overview_update
@@ -22,6 +23,17 @@ def refine_solutions_endpoint(
     project_id: str = Depends(project_scope), db: Session = Depends(get_db),
 ):
     return refine_resource_solutions(db, project_id, resource_id, req)
+
+
+@router.post("/resources/{resource_id}/refine/stream")
+async def stream_refined_solutions(
+    resource_id: str, req: RefineSolutionsRequest, project_id: str = Depends(project_scope),
+):
+    def refine():
+        with SessionLocal() as db:
+            return refine_resource_solutions(db, project_id, resource_id, req)
+
+    return streamed_json(refine, error_message="Không thể hoàn tất đề xuất. Tải lại tài nguyên để kiểm tra kết quả.")
 
 
 @router.delete("/resources/{resource_id}", status_code=204)

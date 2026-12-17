@@ -1,0 +1,48 @@
+\chapter{Vận hành và kiểm thử}
+
+\noindent\textbf{Xác minh triển khai}
+\begin{enumerate}
+  \item Kiểm tra hai container bằng \codelink{docker compose ps} và
+  \codelink{GET /health} trên cổng backend.
+  \item Mở danh sách dự án tại cổng frontend. Kiểm tra kết nối Google qua
+  màn hình đăng nhập rồi thử luồng đọc bằng dự án và dữ liệu mẫu.
+  \item Mở một PDF và gửi câu hỏi dựa trên nguồn mẫu. Kiểm tra trích dẫn
+  mở được trang PDF tương ứng và luồng chat trả sự kiện \codelink{done}.
+  \item Duyệt lịch hoặc gửi thư chỉ khi sử dụng tài khoản và dữ liệu được
+  dành cho thử nghiệm. Thao tác nháp có thể xác minh trước ở giao diện.
+\end{enumerate}
+
+\medskip
+\noindent\textbf{Kiểm thử cục bộ}
+
+Từ \codelink{backend/}, chạy một nhóm kiểm thử trong môi trường đã cài
+phụ thuộc, ví dụ \codelink{python -m pytest tests/test_chat_attachments.py}.
+Các thiết lập trong \codelink{tests/conftest.py} dùng SQLite tạm và tắt
+tác vụ theo dõi thư. Trong \codelink{frontend/}, chạy
+\codelink{pnpm lint} để kiểm tra kiểu TypeScript và \codelink{pnpm build}
+để kiểm tra quá trình dựng giao diện.
+
+\medskip
+\noindent\textbf{Khoanh vùng sự cố}
+\begin{table}[H]
+\centering
+\tabledensity
+\begin{tabularx}{\linewidth}{@{}L{45mm}Y@{}}
+\toprule
+\textbf{Hiện tượng} & \textbf{Điểm kiểm tra} \\
+\midrule
+OAuth quay về trang đăng nhập &
+Địa chỉ callback ở Google Cloud, tên máy trên trình duyệt và các quyền đã cấp. \\
+Chat trả 404 &
+Mã dự án, mã phiên và mã tài nguyên. Với PDF đính kèm, xác minh mã thư được chọn. \\
+Chat không hiện tiến độ &
+Xác minh đường dẫn API qua Nginx và cấu hình \codelink{proxy_buffering off} cho luồng SSE. \\
+Lỗi khi tải PDF hoặc mở báo cáo &
+Kiểm tra nội dung tệp, giới hạn tải lên ở backend và quy tắc tải tài nguyên PDF của Nginx. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Xem nhật ký bằng \codelink{docker compose logs -f backend}. Khi sao lưu,
+giữ cả tệp SQLite và tệp làm việc dưới \codelink{data/}. Thư mục
+\codelink{data/tokens/} và tệp \codelink{.env} cần quyền truy cập giới hạn.

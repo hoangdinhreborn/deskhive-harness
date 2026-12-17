@@ -189,15 +189,21 @@ export interface PdfPage {
   sections: PdfSection[];
 }
 
-export interface PdfViewerState {
+interface ViewerTarget {
   projectId: string;
   resourceId: string;
+  focusNonce: number;
+}
+
+export type SourceViewerState = PdfViewerState | (ViewerTarget & { kind: 'mail' });
+
+export interface PdfViewerState extends ViewerTarget {
+  kind: 'pdf';
   targetPage: number;
   highlightSectionId?: string;
   citationLabel?: string;
   citationQuote?: string;
   citationTokenizedQuote?: string;
-  focusNonce: number;
 }
 
 export interface PdfResource extends BaseResource {
@@ -281,6 +287,8 @@ export interface ProjectConfig {
 }
 
 export interface DailyOverview {
+  pdf_pages?: number;
+  pdf_version?: string;
   date: string;
   markdown: string;
   email_count: number;

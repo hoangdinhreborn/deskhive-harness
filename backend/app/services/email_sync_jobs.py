@@ -6,11 +6,14 @@ from queue import Queue
 from uuid import uuid4
 import logging
 
+from google.auth.exceptions import RefreshError
+from googleapiclient.errors import HttpError
 from sqlalchemy import select, update
 
 from app.database.database import SessionLocal
 from app.database.models import ProjectRecord
-from app.services.email_ingest import sync_project_emails
+from app.services.email_ingest import ProjectLabelMissing, sync_project_emails
+from app.services.inbox_routing import refresh_inbox
 
 logger = logging.getLogger(__name__)
 _pending = Queue()
@@ -29,7 +32,7 @@ def forget_job(project_id):
         _jobs.pop(project_id, None)
 
 
-def start_job(project_id):
+def start_job(project_id, *, manual=False):
     global _worker
     with _lock:
         if _jobs.get(project_id, {}).get("status") in ("queued", "running"):
@@ -37,7 +40,7 @@ def start_job(project_id):
         job_id = str(uuid4())
         _jobs[project_id] = {"id": job_id, "status": "queued", "result": None, "error": None,
                              "started_at": datetime.now(timezone.utc).isoformat()}
-        _pending.put((project_id, job_id))
+        _pending.put((project_id, job_id, manual))
         if _worker is None or not _worker.is_alive():
             _worker = Thread(target=_work_loop, name="email-sync", daemon=True)
             _worker.start()
@@ -46,14 +49,14 @@ def start_job(project_id):
 
 def _work_loop():
     while True:
-        project_id, job_id = _pending.get()
+        project_id, job_id, manual = _pending.get()
         try:
-            _run(project_id, job_id)
+            _run(project_id, job_id, manual=manual)
         finally:
             _pending.task_done()
 
 
-def _run(project_id, job_id):
+def _run(project_id, job_id, *, manual=False):
     with _lock:
         if _jobs.get(project_id, {}).get("id") != job_id:
             return
@@ -64,14 +67,25 @@ def _run(project_id, job_id):
     update(status="running")
     try:
         with SessionLocal() as db:
-            result = _sync_project_job(db, project_id, progress=lambda value: update(result=deepcopy(value)))
+            result = _sync_project_job(db, project_id, manual=manual, progress=lambda value: update(result=deepcopy(value)))
         update(status="complete", result=result)
-    except Exception:
-        logger.warning("Email sync job failed project_id=%s", project_id)
-        update(status="error", error="Lượt đồng bộ bị gián đoạn. Các email đã lưu được giữ lại; kiểm tra OAuth, PDF/OCR và provider.")
+    except Exception as exc:
+        cause = exc.__cause__ or exc
+        logger.warning("Email sync job failed project_id=%s (%s)", project_id, type(cause).__name__)
+        if (isinstance(exc, (PermissionError, RefreshError)) or isinstance(cause, (PermissionError, RefreshError))
+                or isinstance(cause, HttpError) and cause.resp.status == 401):
+            update(status="error", error_code="gmail_auth",
+                   error="Gmail cần xác thực lại. Hãy kết nối lại với Google rồi bấm Đồng bộ.")
+        elif isinstance(exc, ProjectLabelMissing):
+            update(status="error", error=str(exc))
+        else:
+            update(status="error", error="Chưa hoàn tất đồng bộ Gmail. Các email đã lưu vẫn được giữ lại.")
 
 
-def _sync_project_job(db, project_id, *, progress=None):
+def _sync_project_job(db, project_id, *, manual=False, progress=None):
+    # Resolve new Inbox messages before taking the wake-up snapshot and listing the project label.
+    if manual:
+        refresh_inbox(db)
     requested = db.scalar(select(ProjectRecord.inbox_sync_requested_at).where(ProjectRecord.id == project_id))
     db.rollback()
     result = sync_project_emails(db, project_id, limit=20, progress=progress)

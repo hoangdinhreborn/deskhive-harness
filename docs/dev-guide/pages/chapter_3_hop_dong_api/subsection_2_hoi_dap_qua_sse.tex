@@ -1,0 +1,34 @@
+\section{Hỏi đáp qua SSE}
+
+Gửi \codelink{message} và \codelink{resource_ids} trong JSON. Với PDF
+đính kèm, dùng mã thư chứa tệp trong danh sách nguồn của API này. Có thể
+gửi \codelink{session_id} để tiếp tục hội thoại đã lưu. Điền
+\codelink{turn_id} bằng UUID ở phía gọi nếu cần kiểm tra lại kết quả
+sau khi mất kết nối.
+
+\begin{verbatim}
+BASE=http://localhost:8000
+PROJECT_ID='<ma-du-an>'
+EMAIL_ID='<ma-thu>'
+curl -N "$BASE/api/chat/stream?project_id=$PROJECT_ID" \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: text/event-stream' \
+  -d "{\"message\":\"Tom tat dieu kien ban giao\",\
+\"resource_ids\":[\"$EMAIL_ID\"]}"
+\end{verbatim}
+
+Sau các sự kiện tiến độ, \codelink{done} báo lượt hoàn tất và
+\codelink{error} báo lỗi xử lý. Nếu kết nối ngắt sau khi gửi yêu cầu,
+tra cứu lượt đã lưu bằng \codelink{GET /api/chat/turns/TURN_ID} cùng
+mã dự án. Thay \codelink{TURN_ID} bằng UUID của lượt đã gửi. Nếu chưa
+gửi UUID, kiểm tra lịch sử của phiên trước khi gửi lại.
+
+
+\medskip
+\noindent\textbf{Phản hồi của API xử lý tài nguyên}
+
+Khi dùng phiên bản \codelink{/stream} của API tóm tắt PDF hoặc tinh
+chỉnh phương án, đọc phản hồi dưới dạng JSON. API gửi khoảng trắng
+để giữ kết nối trong lúc thực hiện, rồi trả một đối tượng có trường
+\codelink{result} khi thành công hoặc cặp \codelink{status},
+\codelink{detail} khi có lỗi xử lý.

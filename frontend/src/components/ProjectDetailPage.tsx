@@ -14,6 +14,7 @@ import { EMPTY_SECRETS } from '../lib/secret-box';
 import type {
   PdfResource,
 } from '../types/workspace';
+import { MailSourcePanel } from './MailSourcePanel';
 import { ChatPanel } from './ChatPanel';
 import { ProjectConfigDialog } from './ProjectConfigDialog';
 import { PdfViewerPanel } from './PdfViewerPanel';
@@ -25,12 +26,13 @@ export function ProjectDetailPage() {
   const chatSessions = useWorkspaceStore((s) => s.chatSessions);
   const activeProjectId = useWorkspaceStore((s) => s.activeProjectId);
   const rightTabOpen = useWorkspaceStore((s) => s.rightTabOpen);
-  const pdfViewer = useWorkspaceStore((s) => s.pdfViewer);
+  const sourceViewer = useWorkspaceStore((s) => s.sourceViewer);
+  const pdfViewer = sourceViewer?.kind === 'pdf' ? sourceViewer : null;
   const openProjectDetail = useWorkspaceStore((s) => s.openProjectDetail);
   const openProjectsList = useWorkspaceStore((s) => s.openProjectsList);
   const setRightTabOpen = useWorkspaceStore((s) => s.setRightTabOpen);
   const openMailOverviewReportPdf = useWorkspaceStore((s) => s.openMailOverviewReportPdf);
-  const closePdfViewer = useWorkspaceStore((s) => s.closePdfViewer);
+  const closeSourceViewer = useWorkspaceStore((s) => s.closeSourceViewer);
   const sectionLoads = useWorkspaceStore((s) => activeProjectId ? s.projectLoads[activeProjectId] : undefined);
   const loadProjectSection = useWorkspaceStore((s) => s.loadProjectSection);
 
@@ -49,6 +51,8 @@ export function ProjectDetailPage() {
       pdfViewer.resourceId === MAIL_OVERVIEW_REPORT_ID
   );
 
+  const activeMail = sourceViewer?.kind === 'mail' && sourceViewer.projectId === project?.id
+    ? project.resources.find(r => r.type === 'mail' && r.id === sourceViewer.resourceId) : null;
   const activePdfForViewer = useMemo(() => {
     if (!project || !pdfViewer || pdfViewer.projectId !== project.id) return null;
     if (pdfViewer.resourceId === MAIL_OVERVIEW_REPORT_ID) {
@@ -143,7 +147,7 @@ export function ProjectDetailPage() {
   const showRightPane = Boolean((activePdfForViewer && pdfViewer) || rightTabOpen);
   const narrow = containerWidth < minLeftWidth + minRightWidth;
   useEffect(() => { setNarrowPane('chat'); }, [activeProjectId]);
-  useEffect(() => { if (pdfViewer) setNarrowPane('resources'); }, [pdfViewer]);
+  useEffect(() => { if (sourceViewer) setNarrowPane('resources'); }, [sourceViewer]);
   const isPdfWide =
     Boolean(activePdfForViewer) &&
     effectiveRightWidth >= Math.min(720, containerWidth - minLeftWidth - 20);
@@ -224,7 +228,7 @@ export function ProjectDetailPage() {
             aria-pressed={isMailReportOpen}
             onClick={() => {
               if (isMailReportOpen) {
-                closePdfViewer();
+                closeSourceViewer();
               } else {
                 openMailOverviewReportPdf(project.id);
               }
@@ -272,22 +276,22 @@ export function ProjectDetailPage() {
           {/* Tài nguyên button (archive icon: filled when resource list active, outline otherwise) */}
           {!narrow && <button
             type="button"
-            aria-pressed={rightTabOpen && !activePdfForViewer}
+            aria-pressed={rightTabOpen && !sourceViewer}
             onClick={() => {
-              if (activePdfForViewer) {
-                closePdfViewer();
+              if (sourceViewer) {
+                closeSourceViewer();
                 setRightTabOpen(true);
               } else {
                 setRightTabOpen(!rightTabOpen);
               }
             }}
             className={`h-10 px-4 rounded-[var(--ds-radius-sm)] text-[14px] leading-[20px] font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-              rightTabOpen && !activePdfForViewer
+              rightTabOpen && !sourceViewer
                 ? 'bg-[var(--primary-btn-bg)] text-[var(--primary-btn-fg)] hover:bg-[var(--primary-btn-hover)]'
                 : 'bg-[var(--surface-card)] text-[var(--text-body)] hover:bg-[var(--surface-card-hover)] hover:text-[var(--text)]'
             }`}
           >
-            {rightTabOpen && !activePdfForViewer ? (
+            {rightTabOpen && !sourceViewer ? (
               <IconArchiveFilled size={18} />
             ) : (
               <IconArchive size={18} stroke={1.75} />
@@ -382,7 +386,9 @@ export function ProjectDetailPage() {
                 minWidth: `${Math.min(minRightWidth, effectiveRightWidth)}px`,
               }}
             >
-              {activePdfForViewer && pdfViewer ? (
+              {activeMail?.type === 'mail' ? (
+                <MailSourcePanel key={activeMail.id} projectId={project.id} mail={activeMail} />
+              ) : activePdfForViewer && pdfViewer ? (
                 <PdfViewerPanel
                   pdf={activePdfForViewer}
                   viewerState={pdfViewer}

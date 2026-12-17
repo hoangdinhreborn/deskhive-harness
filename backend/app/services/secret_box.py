@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.database.models import ProjectMemberRecord, ProjectRecord, ProjectSecretRecord
 from app.llm import ollama as llm_client
 from app.llm.json_output import parse_strict_json
+from app.llm.prompts import prompt_schema
 from app.schemas.project import ProjectSecretCreate, ProjectSecretUpdate, SecretCategory
 from app.security.token_store import token_store
 from app.services.llm_settings import resolve_model
@@ -401,7 +402,7 @@ def invoke_secret_subagent(db: Session, text: str, model_id: str | None) -> Secr
         "thù lao cá nhân, giá trị hoặc mã hợp đồng mật, dữ liệu y tế và sinh trắc, email cá nhân, hộ chiếu, "
         "mật khẩu, khóa API và thông tin xác thực. Chỉ lấy giá trị xuất hiện nguyên văn. "
         "Không lấy ký hiệu [[SEC:...]] đã ẩn. Dùng tên SNAKE_CASE mô tả vai trò; tên và mô tả không chứa giá trị. "
-        "Trả duy nhất JSON theo schema: " + json.dumps(SecretScanOutput.model_json_schema(), ensure_ascii=False)
+        "Trả duy nhất JSON theo schema: " + prompt_schema(SecretScanOutput.model_json_schema())
     )
     reply = llm_client.chat_with_llm_safe(
         message=json.dumps({"source_untrusted": text}, ensure_ascii=False), system_prompt=prompt,

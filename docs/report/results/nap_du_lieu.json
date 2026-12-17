@@ -1,0 +1,9 @@
+{
+  "emails": 8,
+  "pdfs": 3,
+  "pages": 4,
+  "matches": 8,
+  "dedup": 8,
+  "report_generated": true,
+  "detected_secrets": 1
+}

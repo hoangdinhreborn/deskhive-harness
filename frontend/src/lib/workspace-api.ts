@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { SECRET_CATEGORIES } from '../types/workspace';
 import type { ChatSession, MailboxLabel, DailyOverview, Project, ProjectConfig, ProjectMember, ProjectSecret, ProjectSecretInput, ResourceItem, PdfPage, PdfResource, PendingMailRoute, MailUrgency } from '../types/workspace';
 
-import { apiRequest as request, jsonRequest as json, projectPath as scoped } from './api-client';
+import { ApiError, apiRequest as request, isConnectionError, jsonRequest as json, projectPath as scoped, unwrapStreamedResult } from './api-client';
 import { calendarDraftItemSchema, emptySchedule, toCalendarDraftItem } from './calendar-api';
 import { chatEmailDraftSchema } from './chat-stream';
 export { projectUrl, apiRequest, jsonRequest } from './api-client';
@@ -67,7 +67,7 @@ const pdfMetadataSchema = z.object({
 const solutionSchema = z.object({ id: z.string(), title_markdown: z.string(), pros_cons_markdown: z.string() });
 const urgencySchema = z.enum(['Thấp', 'Trung bình', 'Cao', 'Khẩn cấp']);
 const resourcesSchema = z.object({
-  daily_overview: z.object({ date: z.string(), markdown: z.string(), email_count: z.number().int().nonnegative(),
+  daily_overview: z.object({ pdf_pages: z.number().int().positive().optional(), pdf_version: z.string().optional(), date: z.string(), markdown: z.string(), email_count: z.number().int().nonnegative(),
     highlight_ids: z.array(z.string()), max_words: z.number().int().positive(),
     is_updating: z.boolean().optional().default(false) }).nullable(),
   documents: z.array(z.object({ id: z.string(), filename: z.string(), total_pages: z.number(), summary: z.string(),
@@ -123,7 +123,7 @@ const syncResultSchema = z.object({ total_checked: z.number(), new_processed: z.
   ambiguous_messages: z.array(pendingRouteSchema), errors: z.array(z.object({ message_id: z.string(), step: z.string(), message: z.string() })),
 });
 const syncJobSchema = z.object({ id: z.string().nullable(), status: z.enum(['idle', 'queued', 'running', 'complete', 'error']),
-  result: syncResultSchema.nullable(), error: z.string().nullable() });
+  result: syncResultSchema.nullable(), error: z.string().nullable(), error_code: z.string().optional() });
 export const startEmailSync = async (projectId: string) => syncJobSchema.parse(await request(scoped('/api/emails/sync-jobs', projectId), { method: 'POST', signal: AbortSignal.timeout(15_000) }));
 export const readEmailSync = async (projectId: string) => syncJobSchema.parse(await request(scoped('/api/emails/sync-jobs/current', projectId), { signal: AbortSignal.timeout(15_000) }));
 export const routeMailToProject = (projectId: string, messageId: string) =>
@@ -142,14 +142,30 @@ export const deleteResourceSolutions = (projectId: string, resourceId: string) =
   request(scoped(`/api/solutions/resources/${encodeURIComponent(resourceId)}`, projectId), { method: 'DELETE' });
 const sessionSchema = z.object({ id: z.string(), project_id: z.string().nullable(), title: z.string(), updated_at: z.string() });
 const detailSchema = z.object({ session: sessionSchema, messages: z.array(z.object({ id: z.string(), role: z.enum(['user', 'ai']), content: z.string(), thinking_process: z.string(), created_at: z.string(), model_id: z.string().nullable().optional(), provider_id: z.string().nullable().optional(), fallback_used: z.boolean().optional(), calendar_drafts: z.array(calendarDraftItemSchema).default([]), email_draft: chatEmailDraftSchema.nullish(), inline_references: z.array(z.string()).default([]), referenced_source_names: z.array(z.string()).default([]), processing_steps: z.array(z.string()).default([]), duration_seconds: z.number().nullable().optional() })) });
-export async function loadSession(projectId: string, sessionId: string): Promise<ChatSession> {
-  const data = detailSchema.parse(await request(scoped(`/api/chat/sessions/${encodeURIComponent(sessionId)}`, projectId)));
+function toChatSession(projectId: string, payload: unknown): ChatSession {
+  const data = detailSchema.parse(payload);
   return { id: data.session.id, projectId, title: data.session.title, updatedAt: data.session.updated_at,
     messages: data.messages.map((m) => ({ id: m.id, role: m.role === 'user' ? 'user' : 'agent',
       content: m.content, reasoning: m.thinking_process, timestamp: m.created_at, modelId: m.model_id || undefined,
       providerId: m.provider_id || undefined, fallbackUsed: m.fallback_used, calendarDrafts: m.calendar_drafts.map(toCalendarDraftItem),
       emailDraft: m.email_draft ?? undefined, inlineReferences: m.inline_references,
       referencedSourceNames: m.referenced_source_names, processingSteps: m.processing_steps, reasoningDurationSec: m.duration_seconds ?? undefined })) };
+}
+export async function loadSession(projectId: string, sessionId: string): Promise<ChatSession> {
+  return toChatSession(projectId, await request(scoped(`/api/chat/sessions/${encodeURIComponent(sessionId)}`, projectId)));
+}
+export async function recoverChatTurn(projectId: string, turnId: string): Promise<ChatSession | null> {
+  const path = scoped(`/api/chat/turns/${encodeURIComponent(turnId)}`, projectId);
+  const signal = AbortSignal.timeout(12_000);
+  while (!signal.aborted) {
+    try {
+      return toChatSession(projectId, await request(path, { signal, cache: 'no-store' }));
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404) && !isConnectionError(error)) throw error;
+    }
+    if (!signal.aborted) await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  return null;
 }
 export async function loadSessions(projectId: string): Promise<ChatSession[]> {
   const sessions = z.array(sessionSchema).parse(await request(scoped('/api/chat/sessions', projectId)));
@@ -161,10 +177,11 @@ export async function createSession(projectId: string): Promise<ChatSession> {
 }
 export const postChatMessage = (projectId: string, sessionId: string | null, message: string, resourceIds: string[], modelId: string) =>
   request(scoped('/api/chat', projectId), json('POST', { message, session_id: sessionId, resource_ids: resourceIds, model_id: modelId }));
-export const uploadProjectPdf = (projectId: string, file: File) => {
+export async function uploadProjectPdf(projectId: string, file: File) {
   const form = new FormData(); form.append('file', file);
-  return request(scoped('/api/documents/summarize-pdf', projectId), { method: 'POST', body: form });
-};
+  const response = await request(scoped('/api/documents/summarize-pdf/stream', projectId), { method: 'POST', body: form });
+  return z.object({ id: z.string() }).parse(unwrapStreamedResult(response));
+}
 
 export const postFeedback = (projectId: string, prompt: string, response: string, feedback: 'up' | 'down') =>
   request(scoped('/api/feedback', projectId), json('POST', { agent_type: 'chat', prompt, response, rating: feedback === 'up' ? 1 : -1 }));
@@ -172,8 +189,9 @@ export const postFeedback = (projectId: string, prompt: string, response: string
 const refinedSolutionsSchema = z.object({ resource_id: z.string(), solution_options: z.array(solutionSchema).min(1).max(3),
   constraint_history: z.array(z.string()), solution_revision: z.number().int().positive() });
 export async function refineSolutions(projectId: string, resourceId: string, constraint: string, revision: number) {
-  const result = refinedSolutionsSchema.parse(await request(scoped(`/api/solutions/resources/${encodeURIComponent(resourceId)}/refine`, projectId),
-    { ...json('POST', { constraint, revision }), signal: AbortSignal.timeout(300_000) }));
+  const response = await request(scoped(`/api/solutions/resources/${encodeURIComponent(resourceId)}/refine/stream`, projectId),
+    { ...json('POST', { constraint, revision }), signal: AbortSignal.timeout(300_000) });
+  const result = refinedSolutionsSchema.parse(unwrapStreamedResult(response));
   if (result.resource_id !== resourceId) throw new Error('Kết quả giải pháp không khớp tài nguyên.');
   return { solutions: result.solution_options.map((o) => ({ id: o.id, titleMarkdown: o.title_markdown, prosConsMarkdown: o.pros_cons_markdown })),
     constraintHistory: result.constraint_history, solutionRevision: result.solution_revision };

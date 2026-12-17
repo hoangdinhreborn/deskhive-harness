@@ -1,0 +1,29 @@
+@startuml
+!pragma layout smetana
+top to bottom direction
+skinparam defaultFontName DejaVu Sans
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #345264
+skinparam rectangle {
+ BackgroundColor #edf3f5
+ BorderColor #345264
+}
+actor "Người điều phối" as User
+rectangle "Trình duyệt\nReact · Zustand" as Browser
+rectangle "Container frontend\nNginx" as Proxy
+rectangle "Container backend" {
+  rectangle "FastAPI\nRouter và kiểm tra dữ liệu" as API
+  rectangle "Dịch vụ nghiệp vụ\nCác agent và tác vụ nền" as Domain
+}
+database "SQLite\nvà tệp trong ./data" as Data
+cloud "Gmail API\nGoogle Calendar API" as Google
+rectangle "Dịch vụ suy luận\nqua bộ điều hợp LLM" as Model
+User --> Browser
+Browser --> Proxy : HTTP, SSE
+Proxy --> API : /api/
+API --> Domain
+Domain --> Data : SQLAlchemy, lưu tệp
+Domain --> Google : OAuth 2.0, HTTPS
+Domain --> Model : yêu cầu suy luận
+@enduml

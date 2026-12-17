@@ -1,0 +1,31 @@
+% !TeX program = xelatex
+\RequirePackage{fix-cm}
+\documentclass[a4paper,oneside,fontsize=13pt,DIV=10]{scrreprt}
+\input{../report/config/packages}
+\input{../report/config/customize}
+\input{../report/config/fonts}
+\input{../report/config/layout}
+\input{../report/components/tables}
+\graphicspath{{../report/assets/}}
+
+\newcommand{\ReportCoverTopic}{TÀI LIỆU TÍCH HỢP KỸ THUẬT}
+\newcommand{\ReportCoverTagline}{Deskhive Harness}
+\hypersetup{pdftitle={\ReportCoverTopic},pdfsubject={\ReportTitle}}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{../report/pages/bia}
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\input{pages/chapter_1_trien_khai}
+\input{pages/chapter_2_ket_noi_dich_vu}
+\chapter{Hợp đồng API}
+\input{pages/chapter_3_hop_dong_api/subsection_1_tai_nguyen_va_tac_vu}
+\clearpage
+\input{pages/chapter_3_hop_dong_api/subsection_2_hoi_dap_qua_sse}
+\input{pages/chapter_4_van_hanh_va_kiem_thu}
+\end{document}

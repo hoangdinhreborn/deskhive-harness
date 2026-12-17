@@ -1,0 +1,30 @@
+Kịch bản \emph{Bàn giao kho A} gồm tám tệp thư EML và ba PDF, tổng cộng
+bốn trang. Mã lô \texttt{BG-1211} xuất hiện trong tiêu đề các thư. Tài
+liệu dùng để đối chiếu gồm phụ lục tiếp nhận (PL-01) và phiếu kiểm đếm
+(KK-02). Phép thử phân loại dùng dữ liệu hộp thư giả lập. Hai phép thử
+duyệt lịch và gửi thư dùng cơ sở dữ liệu riêng, với lời gọi Google được
+thay bằng dữ liệu giả lập. Kết quả được trình bày trong Bảng~\ref{tab:chuc-nang}.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm thử trên bộ Bàn giao kho A}\label{tab:chuc-nang}
+\tabledensity
+\begin{tabularx}{\linewidth}{@{}L{33mm}YY@{}}
+\toprule
+\textbf{Ca kiểm thử} & \textbf{Tiêu chí} & \textbf{Kết quả} \\
+\midrule
+CH1. Phân loại và đồng bộ lại &
+Thư khớp một dự án được gắn nhãn. Thư khớp nhiều dự án cần rà soát. Đồng bộ lại giữ một bản ghi mỗi thư. &
+8/8 tiêu đề khớp và 8 lượt nhập lại đều được bỏ qua. Ca giả lập xác nhận cách xử lý khi khớp một hoặc nhiều dự án (xem \codelink{test_inbox_routing.py}). \\
+CH2. Đối chiếu hai PDF &
+Kho nhận 14:00--16:00, kiện B04 cần dán lại nhãn, Quý gửi ảnh trước 14:30 và Hiền kiểm tra. &
+Một lượt trả đúng dữ kiện và dẫn PL-01 trang 2, KK-02 trang 1. Lượt thử đầu lỗi sau 103,02 giây và lượt hỏi riêng KK-02 hết thời gian. \\
+CH3. Lịch trùng giờ và dữ liệu nhạy cảm &
+Duyệt lịch trùng giờ cần xác nhận. Thư chứa giá trị đã đăng ký phải bị chặn. &
+Yêu cầu duyệt trả HTTP 409 và yêu cầu gửi thư trả HTTP 422. Cả hai phép thử đều dừng trước khi ghi dữ liệu lên Google. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trong các ca đã chạy, 137 ca đạt và 13 ca lỗi. Các lỗi chủ yếu liên quan
+đến giao diện lập trình, lịch và thư.

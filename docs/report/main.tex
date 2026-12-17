@@ -1,0 +1,64 @@
+% !TeX program = xelatex
+\RequirePackage{fix-cm}
+\documentclass[a4paper,oneside,fontsize=13pt,DIV=10]{scrreprt}
+\input{config/packages}
+\input{config/customize}
+\input{config/fonts}
+\input{config/layout}
+\input{components/figures}
+\input{components/tables}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{pages/bia}
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+\input{pages/loi_cam_on}
+\input{pages/nhan_xet}
+\input{pages/ban_phan_cong}
+\cleardoublepage
+\tableofcontents
+\listoffigures
+\listoftables
+\cleardoublepage
+\pagenumbering{arabic}
+
+\chapter{Giới thiệu}
+\input{pages/chapter_1_gioi_thieu/subsection_1_boi_canh}
+\input{pages/chapter_1_gioi_thieu/subsection_2_muc_tieu}
+
+\chapter{Cơ sở và công nghệ liên quan}
+\input{pages/chapter_2_co_so_va_cong_nghe/subsection_1_co_so_nen_tang}
+\input{pages/chapter_2_co_so_va_cong_nghe/subsection_2_cong_nghe_su_dung}
+
+\chapter{Nghiệp vụ triển khai}
+\input{pages/chapter_3_nghiep_vu/subsection_1_phan_loai_va_dong_bo_thu}
+\input{pages/chapter_3_nghiep_vu/subsection_2_pdf_va_hoi_dap}
+\input{pages/chapter_3_nghiep_vu/subsection_3_giai_phap_va_thu}
+\input{pages/chapter_3_nghiep_vu/subsection_4_quan_ly_lich}
+\input{pages/chapter_3_nghiep_vu/subsection_5_bao_cao_ngay}
+\input{pages/chapter_3_nghiep_vu/subsection_6_secret_box}
+
+\chapter{Thiết kế hệ thống}
+\input{pages/chapter_4_thiet_ke/subsection_1_kien_truc_tong_the}
+\input{pages/chapter_4_thiet_ke/subsection_2_thiet_ke_du_lieu}
+
+\chapter{Cài đặt và triển khai}
+\input{pages/chapter_5_cai_dat/subsection_1_moi_truong_va_ma_nguon}
+\input{pages/chapter_5_cai_dat/subsection_2_van_hanh_va_su_co}
+
+\chapter{Thực nghiệm và đánh giá}\label{chap:thuc-nghiem}
+\input{pages/chapter_6_thuc_nghiem_va_danh_gia}
+
+\chapter{Kết quả demo}
+\input{pages/chapter_7_demo/subsection_1_ban_giao_kho_a}
+\input{pages/chapter_7_demo/subsection_2_chan_gui_thu}
+
+\chapter{Thảo luận}
+\input{pages/chapter_8_thao_luan/subsection_1_bai_hoc}
+\input{pages/chapter_8_thao_luan/subsection_2_han_che}
+\input{pages/chapter_8_thao_luan/subsection_3_huong_cai_tien}
+
+\input{pages/chapter_9_ket_luan}
+\input{pages/chapter_0_tai_lieu_tham_khao}
+\end{document}

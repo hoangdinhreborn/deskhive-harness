@@ -1,0 +1,25 @@
+\geometry{left=30mm,right=23mm,top=24mm,bottom=25mm}
+\setstretch{1.10}
+\setlength{\parindent}{1.15cm}
+\setlength{\parskip}{0pt plus 1pt}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\setlist{nosep,topsep=4pt,leftmargin=1.45cm}
+\clearpairofpagestyles
+\ifoot{\small\ReportTitle}
+\ofoot{\small\pagemark}
+\pagestyle{scrheadings}
+\renewcommand*{\chapterpagestyle}{scrheadings}
+\setkomafont{disposition}{\normalfont\bfseries}
+\setkomafont{chapter}{\normalfont\LARGE\bfseries}
+\setkomafont{section}{\normalfont\large\bfseries}
+\setkomafont{chapterentry}{\normalfont\bfseries}
+\DeclareTOCStyleEntry[entryformat=\bfseries,pagenumberformat=\bfseries]{tocline}{section}
+% Độ dày tiêu đề mục con trong mục lục do tocbasic điều khiển.
+\DeclareTOCStyleEntry[beforeskip=.22\baselineskip]{tocline}{chapter}
+\setkomafont{captionlabel}{\bfseries}
+\renewcommand*{\chapterformat}{\thechapter\enskip}
+\renewcommand*{\chapterlinesformat}[3]{\MakeUppercase{#2#3}}
+\RedeclareSectionCommand[beforeskip=0pt,afterskip=1.05\baselineskip]{chapter}
+\RedeclareSectionCommand[beforeskip=.85\baselineskip,afterskip=.4\baselineskip]{section}
+\renewcommand*{\addchaptertocentry}[2]{\addtocentrydefault{chapter}{#1}{\texorpdfstring{\MakeUppercase{#2}}{#2}}}

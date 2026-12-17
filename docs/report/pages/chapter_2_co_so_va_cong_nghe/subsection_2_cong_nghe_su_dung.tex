@@ -1,0 +1,23 @@
+\section{Công nghệ sử dụng}
+Bảng~\ref{tab:cong-nghe} tóm tắt công nghệ theo vai trò trong ứng dụng.\sourcepair{react}{fastapi}\sourcecite{pymupdf}
+\ReportRuntime{} là cấu hình mô hình mặc định của báo cáo. Backend gọi
+dịch vụ suy luận qua bộ điều hợp để các luồng nghiệp vụ dùng chung
+giao diện.\sourcepair{ollama}{qwen}
+
+\begin{table}[H]
+\centering
+\caption{Công nghệ và vai trò trong hệ thống}\label{tab:cong-nghe}
+\tabledensity
+\begin{tabularx}{\linewidth}{@{}L{36mm}Y@{}}
+\toprule
+\textbf{Công nghệ} & \textbf{Vai trò và căn cứ sử dụng} \\
+\midrule
+React, TypeScript, Vite, Zustand & Dựng giao diện theo thành phần và giữ trạng thái dự án. \\
+FastAPI, Pydantic, Uvicorn & Kiểm tra dữ liệu và truyền trạng thái qua HTTP. \\
+SQLAlchemy, SQLite & Ánh xạ và lưu bản ghi trong tệp cục bộ. \\
+PyMuPDF, EmbedPDF & Trích văn bản theo trang ở backend và mở lại PDF tại giao diện. \\
+Docker Compose, Nginx & Chạy hai container và chuyển tiếp API cùng nguồn gốc. \\
+Gmail API, Google Calendar API & Thao tác với nhãn Gmail, thư gửi và lịch Google. \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -1,7 +1,8 @@
 import { IconBookmarkFilled, IconBookmarkOff } from '@tabler/icons-react';
 import { useMemo } from 'react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
-import type { PdfResource, Project, ProjectSecret } from '../types/workspace';
+import { selectPdfViewer, useWorkspaceStore } from '../store/useWorkspaceStore';
+import { buildMailOverviewReport } from '../lib/mailOverviewReport';
+import type { MailResource, PdfResource, Project, ProjectSecret } from '../types/workspace';
 import { detokenizeText, EMPTY_SECRETS, redactTextWithSecrets } from '../lib/secret-box';
 import { isSafeMarkdownHref, SafeMarkdown } from './SafeMarkdown';
 
@@ -21,6 +22,7 @@ export interface ExtractedCitation {
   tokenizedQuote?: string;
 }
 
+const DAILY_REPORT_NAME = /^Báo cáo tổng quan trong ngày (\d{4}-\d{2}-\d{2})\.pdf$/i;
 const CITATION_REGEX = /`?\[(?:((?:\[\[SEC:[A-Z][A-Z0-9_]{2,63}\]\]|[^\]\n|])+?)\s*\|\s*)?tr\.\s*(\d+(?:\s*[–—-]\s*\d+)?(?:\s*[,;]\s*\d+(?:\s*[–—-]\s*\d+)?)*)\s*(?:\|\s*("(?:\\.|[^"\\\n])*"))?\s*\]`?/gi;
 
 // encodeURIComponent leaves parentheses unescaped; source code often contains
@@ -77,6 +79,10 @@ export function findPdfForCitation(
       cleanFile.toLowerCase() === detokenized.toLowerCase()
     );
   };
+  if (project.dailyOverview?.pdf_version && sourceName && DAILY_REPORT_NAME.test(sourceName)) {
+    const report = buildMailOverviewReport(project).reportPdf;
+    if (sameName(report.fileName, sourceName)) return validPage(report) ? report : null;
+  }
   let candidates: PdfResource[];
   if (targetResourceId) {
     const resource = project.resources.find((item) => item.id === targetResourceId);
@@ -142,14 +148,48 @@ export function extractCitationEntries(
  * Render compact citation chips while preserving the source quote in the target.
  * Legacy page lists and ranges remain readable without guessing a passage.
  */
-function preprocessCitations(markdown: string): string {
-  return markdown.replace(CITATION_REGEX, (full, sourceName: string | undefined, spec: string, encodedQuote: string | undefined) => {
+function preprocessCitations(markdown: string) {
+  const reports: { date: string; page: number; quote?: string }[] = [];
+  let lastReportEnd = -1;
+  const text = markdown.replace(CITATION_REGEX, (full, sourceName: string | undefined, spec: string, encodedQuote: string | undefined, offset: number) => {
     const pages = citationPages(spec);
     if (!pages.length) return full;
+    const date = sourceName?.trim().match(DAILY_REPORT_NAME)?.[1];
+    // Daily reports are generated separately from uploaded documents. Keep the
+    // passage outside the URL and retain all quotes in the citations dialog.
+    if (date) {
+      const previous = reports.at(-1);
+      const adjacent = previous && previous.date === date && pages.length === 1 &&
+        previous.page === pages[0] && /^[ \t]*$/.test(markdown.slice(lastReportEnd, offset));
+      lastReportEnd = offset + full.length;
+      if (adjacent) return '';
+      return pages.map(page => {
+        const index = reports.push({ date, page, quote: citationQuote(encodedQuote) }) - 1;
+        return '[Báo cáo ' + date.split('-').reverse().join('/') + ' | tr. ' + page + '](#daily-report:' + index + ')';
+      }).join(' ');
+    }
     return pages.map((page) => {
       const label = sourceName ? `${sourceName.trim()} | tr. ${page}` : `tr. ${page}`;
       return `[${label}](#cite:${page}:${citationComponent(label)}:${citationComponent(sourceName?.trim() || '')}:${citationComponent(citationQuote(encodedQuote) || '')})`;
     }).join(' ');
+  });
+  return { text: text.replace(MAIL_MARKER, '[Thư](#mail:$1)'), reports };
+}
+
+// Older conversations embedded percent-encoded passages in Markdown destinations.
+const MAIL_MARKER = /\[Thư \| ([\w-]+)\]/g;
+
+function normalizeMailCitations(content: string): string {
+  return content
+    .replace(/\[Thư\]\\?\(#mail:([\w-]+)(?::[^()\s]*)?\\?\)/g, '[Thư | $1]')
+    .replace(/(\[Thư \| ([\w-]+)\])(?:[ \t]+\[Thư \| \2\])+/g, '$1')
+    .replace(/\\\*\\\*([^\n]+?)\\\*\\\*/g, '**$1**');
+}
+
+export function copyableAnswer(content: string, project: Project): string {
+  return normalizeMailCitations(content).replace(MAIL_MARKER, (_, id: string) => {
+    const mail = project.resources.find(r => r.type === 'mail' && r.id === id);
+    return mail?.type === 'mail' ? '(Nguồn thư: ' + mail.subject + ')' : '(Nguồn thư không còn trong dự án)';
   });
 }
 
@@ -161,10 +201,24 @@ export function CitationMarkdown({
   compact = false,
 }: CitationMarkdownProps) {
   const openPdfViewer = useWorkspaceStore((s) => s.openPdfViewer);
-  const pdfViewer = useWorkspaceStore((s) => s.pdfViewer);
+  const pdfViewer = useWorkspaceStore(selectPdfViewer);
   const secrets = useWorkspaceStore((s) => s.projectSecrets[project.id] ?? EMPTY_SECRETS);
 
-  const processedContent = useMemo(() => preprocessCitations(content), [content]);
+  const openMail = useWorkspaceStore(s => s.openMailViewer);
+  const openReport = useWorkspaceStore((s) => s.openMailOverviewReportPdf);
+  const { text: processedContent, reports } = useMemo(() => {
+    // Legacy chats stored only a sanitized subject. Never guess between duplicate mail threads.
+    const legacy = normalizeMailCitations(content).replace(/\(Nguồn: ([^\n)]{1,180})\)/g, (full, label: string) => {
+      const mails = project.resources.filter(r => r.type === 'mail' &&
+        redactTextWithSecrets(r.subject, secrets).replace(/[\[\]|\n\r]/g, '').trim() === label.trim());
+      if (mails.length === 1) return `[Thư](#mail:${citationComponent(mails[0].id)}:)`;
+      if (project.dailyOverview && label === `Báo cáo tổng quan trong ngày ${project.dailyOverview.date}.md`) {
+        return '[Báo cáo tổng quan trong ngày](#daily-report)';
+      }
+      return full;
+    });
+    return preprocessCitations(legacy);
+  }, [content, project, secrets]);
 
   return (
     <div className={`markdown-content ${compact ? 'markdown-compact' : ''}`}>
@@ -172,6 +226,35 @@ export function CitationMarkdown({
         secrets={secrets}
         components={{
           a: ({ href, children, ...rest }) => {
+            if (href?.startsWith('#daily-report:')) {
+              const report = reports[Number(href.slice('#daily-report:'.length))];
+              if (!report) return <span>{children}</span>;
+              return (
+                <button type="button" title={`Mở báo cáo ngày ${report.date} tại trang ${report.page}`}
+                  className="inline-flex items-center gap-1 mx-0.5 rounded-md px-2 py-0.5 text-xs font-semibold bg-[var(--surface-control)] hover:bg-[var(--accent)] cursor-pointer"
+                  onClick={() => openReport(project.id, report)}>
+                  <IconBookmarkFilled size={12} />{children}
+                </button>
+              );
+            }
+            if (href === '#daily-report') {
+              return <button type="button" className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs bg-[var(--surface-control)]"
+                onClick={() => openReport(project.id)}><IconBookmarkFilled size={12} />{children}</button>;
+            }
+            if (href?.startsWith('#mail:')) {
+              const [, id] = href.split(':');
+              const mail = project.resources.find((r): r is MailResource =>
+                r.type === 'mail' && citationComponent(r.id) === id);
+              if (!mail) return <span className="text-xs text-[var(--text-muted)]">Thư không còn trong dự án</span>;
+              return (
+                <button type="button" title={`Mở nguồn thư · ${mail.senderEmail} · ${mail.subject}`}
+                  onClick={() => openMail(project.id, mail.id)}
+                  className="inline-flex max-w-full items-center gap-1 align-baseline mx-0.5 px-2 py-0.5 rounded-[6px] text-xs font-semibold bg-[var(--surface-control)] hover:bg-[var(--accent)] cursor-pointer">
+                  <IconBookmarkFilled size={12} className="shrink-0" />
+                  <span className="truncate">{mail.subject || mail.senderEmail}</span>
+                </button>
+              );
+            }
             if (href && href.startsWith('#cite:')) {
               const [, pagePart, encodedLabel, encodedSource, encodedQuote] = href.split(':');
               const pageNum = Number(pagePart);
@@ -257,7 +340,7 @@ export function CitationMarkdown({
             return (
               <a
                 href={href}
-                target="_blank"
+                target={href?.startsWith('#') ? undefined : '_blank'}
                 rel="noopener noreferrer"
                 className="text-[var(--accent-ink)] hover:underline"
                 {...rest}

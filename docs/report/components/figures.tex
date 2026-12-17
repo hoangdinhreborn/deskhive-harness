@@ -1,0 +1,24 @@
+\graphicspath{{assets/}}
+\newcommand{\ReportFigure}[4][\linewidth]{%
+  \begin{figure}[H]
+  \centering
+  \includegraphics[width=#1,height=.58\textheight,keepaspectratio]{#2}%
+  \caption{#3}\label{#4}
+  \end{figure}%
+}
+
+\newcommand{\ReportFigurePair}[6]{%
+  \begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{.46\linewidth}
+  \centering
+  \includegraphics[width=\linewidth,height=.32\textheight,keepaspectratio]{#1}%
+  \caption{#2}\label{#3}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{.50\linewidth}
+  \centering
+  \includegraphics[width=\linewidth,height=.32\textheight,keepaspectratio]{#4}%
+  \caption{#5}\label{#6}
+  \end{minipage}
+  \end{figure}%
+}

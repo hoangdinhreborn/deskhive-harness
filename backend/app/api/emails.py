@@ -71,8 +71,7 @@ def _require_gmail_auth() -> None:
     if not gmail_service.is_authenticated():
         raise HTTPException(
             status_code=401,
-            detail="Chưa đăng nhập Gmail hoặc token thiếu quyền gmail.modify để đọc/gắn nhãn. Cần cấp quyền lại. "
-            "Chạy: python backend/scripts/smoke_test_gmail_send.py --auth-only",
+            detail="Chưa đăng nhập Gmail hoặc thiếu quyền. Hãy kết nối lại với Google.",
         )
 
 
@@ -193,7 +192,12 @@ def gmail_fetch(req: GmailFetchRequest) -> List[Dict[str, Any]]:
 def get_email_labels(db: Session = Depends(get_db)) -> Dict[str, Any]:
     """List real Gmail labels; project members determine routing, never keyword rules."""
     _require_gmail_auth()
-    labels = gmail_service.list_user_labels()
+    try:
+        labels = gmail_service.list_user_labels()
+    except PermissionError as exc:
+        raise HTTPException(401, "Hãy kết nối lại với Google để đọc nhãn Gmail.") from exc
+    except Exception as exc:
+        raise HTTPException(502, "Không tải được danh sách nhãn Gmail.") from exc
     names = [label['name'] for label in labels if label.get('name')]
     return {"provider": "gmail", "default_label": settings.gmail_label,
             "folders": names, "labels": names}
@@ -263,7 +267,7 @@ def start_email_sync(project_id: str = Depends(project_scope), db: Session = Dep
     if not project.mail_label_name:
         raise HTTPException(422, "Hãy chọn nhãn Gmail cho dự án trước khi đồng bộ.")
     _require_gmail_auth()
-    return start_job(project_id)
+    return start_job(project_id, manual=True)
 
 
 @router.get("/sync-jobs/current")

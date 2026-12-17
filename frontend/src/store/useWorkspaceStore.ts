@@ -1,15 +1,16 @@
+import { changeSelection, isSourceSelected } from '../lib/resource-selection';
 import * as llmApi from '../lib/llm-api';
 import * as emailReplyApi from '../lib/email-reply-api';
-import { ApiError } from '../lib/api-client';
+import { ApiError, isConnectionError } from '../lib/api-client';
 import * as calendarApi from '../lib/calendar-api';
 import * as workspaceApi from '../lib/workspace-api';
-import { streamChat } from '../lib/chat-stream';
-import { clipTokenizedText, EMPTY_SECRETS, redactChatInput } from '../lib/secret-box';
+import { ChatStreamInterrupted, streamChat } from '../lib/chat-stream';
+import { clipTokenizedText, detokenizeText, EMPTY_SECRETS, redactChatInput } from '../lib/secret-box';
 import { create } from 'zustand';
 import {
   resolvePdfCitationTarget,
 } from '../data/mockPdfDocuments';
-import { MAIL_OVERVIEW_REPORT_ID } from '../lib/mailOverviewReport';
+import { buildMailOverviewReport, MAIL_OVERVIEW_REPORT_ID } from '../lib/mailOverviewReport';
 import type {
   CalendarEvent,
   ChatAttachments,
@@ -19,7 +20,7 @@ import type {
   LocalLlmConfig,
   MailboxLabel,
   ModelProviderConfig,
-  PdfViewerState,
+  SourceViewerState,
   Project,
   ProjectConfig,
   ProjectIconCode,
@@ -81,9 +82,10 @@ interface WorkspaceState {
   resourceViewMode: ResourceViewMode;
   resourceInputSubTab: 'mail' | 'pdf';
   expandedToolbarByResourceId: Record<string, ToolbarTab | null>;
-  pdfViewer: PdfViewerState | null;
+  sourceViewer: SourceViewerState | null;
   isSyncingMail: boolean;
   syncingMailProjectIds: string[];
+  needsGmailReconnect: boolean;
   pendingMailRoutes: Record<string, PendingMailRoute[]>;
   uploadingPdfProjectId: string | null;
   updatingDailyOverviewProjectIds: string[];
@@ -154,8 +156,9 @@ interface WorkspaceState {
     resourceId: string,
     options?: { page?: number; sectionId?: string; citationLabel?: string; citationQuote?: string; citationTokenizedQuote?: string }
   ) => void;
-  openMailOverviewReportPdf: (projectId: string) => void;
-  closePdfViewer: () => void;
+  openMailOverviewReportPdf: (projectId: string, citation?: { date: string; page: number; quote?: string }) => void;
+  openMailViewer: (projectId: string, resourceId: string) => void;
+  closeSourceViewer: () => void;
   watchDailyOverviewUpdate: (projectId: string) => void;
   syncProjectEmails: (projectId: string, resumeOnly?: boolean) => Promise<void>;
   routeMailToProject: (projectId: string, messageId: string) => Promise<void>;
@@ -239,8 +242,7 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : 'Không thể kết nối backend.';
 }
 
-function preserveSelection(previous: ResourceItem[], incoming: ResourceItem[]): ResourceItem[] {
-  const selectedIds = new Set(previous.filter((r) => r.selected).map((r) => r.id));
+function preserveSelection(projectId: string, previous: ResourceItem[], incoming: ResourceItem[]): ResourceItem[] {
   const existing = new Map(previous.map((r) => [r.id, r]));
   return incoming.map((r) => {
     const prior = existing.get(r.id);
@@ -248,12 +250,15 @@ function preserveSelection(previous: ResourceItem[], incoming: ResourceItem[]): 
       ? { solutions: prior.solutions, constraintHistory: prior.constraintHistory, solutionRevision: prior.solutionRevision } : {};
     const newerReply = prior && (prior.repliedAt || '') > (r.repliedAt || '')
       ? { selectedSolutionId: prior.selectedSolutionId, repliedAt: prior.repliedAt } : {};
-    return { ...r, ...newerSolutions, ...newerReply, selected: selectedIds.has(r.id) };
+    return { ...r, ...newerSolutions, ...newerReply, selected: isSourceSelected(projectId, r) };
   });
 }
 
 const secretLoadRequests = new Map<string, symbol>();
 const dailyOverviewWatchers = new Set<string>();
+
+export const selectPdfViewer = (state: WorkspaceState) =>
+  state.sourceViewer?.kind === 'pdf' ? state.sourceViewer : null;
 
 export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   isLoadingProjects: false,
@@ -384,7 +389,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       if (section === 'resources') {
         const incoming = await workspaceApi.loadResources(projectId);
         set((state) => ({ projects: state.projects.map((project) => project.id === projectId
-          ? { ...project, ...incoming, resources: preserveSelection(project.resources, incoming.resources) } : project) }));
+          ? { ...project, ...incoming, resources: preserveSelection(project.id, project.resources, incoming.resources) } : project) }));
         if (incoming.dailyOverview?.is_updating) {
           get().watchDailyOverviewUpdate(projectId);
         }
@@ -417,7 +422,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         workspaceApi.loadResources(projectId), workspaceApi.loadSessions(projectId), calendarApi.loadEvents(),
       ]);
       set((state) => state.projects.some((p) => p.id === projectId) ? ({
-        projects: state.projects.map((p) => p.id === projectId ? { ...p, dailyOverview: resources.dailyOverview, resources: preserveSelection(p.resources, resources.resources) } : p),
+        projects: state.projects.map((p) => p.id === projectId ? { ...p, dailyOverview: resources.dailyOverview, resources: preserveSelection(p.id, p.resources, resources.resources) } : p),
         chatSessions: [...state.chatSessions.filter((s) => s.projectId !== projectId), ...sessions],
         calendarEvents: events.filter((event) => state.projects.some((p) => p.id === event.projectId)),
       }) : state);
@@ -438,9 +443,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   resourceViewMode: 'default',
   resourceInputSubTab: 'mail',
   expandedToolbarByResourceId: {},
-  pdfViewer: null,
+  sourceViewer: null,
   isSyncingMail: false,
   syncingMailProjectIds: [],
+  needsGmailReconnect: false,
   pendingMailRoutes: {},
   uploadingPdfProjectId: null,
   updatingDailyOverviewProjectIds: [],
@@ -465,7 +471,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   openProjectsList: () =>
     set({
       activeView: 'projects',
-      pdfViewer: null,
+      sourceViewer: null,
     }),
 
   openProjectDetail: (projectId, openRightTab = true, sessionId = null) => {
@@ -476,7 +482,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       activeProjectId: projectId,
       rightTabOpen: openRightTab,
       activeSessionId: sessionId,
-      pdfViewer: state.pdfViewer?.projectId === projectId ? state.pdfViewer : null,
+      sourceViewer: state.sourceViewer?.projectId === projectId ? state.sourceViewer : null,
     }));
   },
 
@@ -488,7 +494,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       activeProjectId: session.projectId,
       activeSessionId: session.id,
       rightTabOpen: true,
-      pdfViewer: state.pdfViewer?.projectId === session.projectId ? state.pdfViewer : null,
+      sourceViewer: state.sourceViewer?.projectId === session.projectId ? state.sourceViewer : null,
     }));
   },
 
@@ -518,7 +524,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   setRightTabOpen: (open) =>
     set((state) => ({
       rightTabOpen: open,
-      pdfViewer: open ? null : state.pdfViewer,
+      sourceViewer: open ? null : state.sourceViewer,
     })),
 
   setThemeMode: (mode) => {
@@ -534,7 +540,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   logoutUser: () => {
     secretLoadRequests.clear();
-    set({ isLoggedOut: true, projectSecrets: {}, projectSecretLoads: {}, pdfViewer: null });
+    set({ isLoggedOut: true, projectSecrets: {}, projectSecretLoads: {}, sourceViewer: null });
     try { window.sessionStorage.setItem('soviec-logged-out', 'true'); } catch { /* Local UI preference only. */ }
     get().addToast('info', 'Đã đăng xuất khỏi phiên làm việc cục bộ.');
   },
@@ -618,7 +624,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         activeView: state.activeProjectId === projectId ? 'projects' : state.activeView,
         activeProjectId: state.activeProjectId === projectId ? null : state.activeProjectId,
         activeSessionId: state.activeProjectId === projectId ? null : state.activeSessionId,
-        pdfViewer: state.pdfViewer?.projectId === projectId ? null : state.pdfViewer,
+        sourceViewer: state.sourceViewer?.projectId === projectId ? null : state.sourceViewer,
         calendarEvents: state.calendarEvents.filter((e) => e.projectId !== projectId),
         sentMails: state.sentMails.filter((m) => m.projectId !== projectId),
         pendingMailRoutes: Object.fromEntries(Object.entries(state.pendingMailRoutes)
@@ -652,31 +658,17 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   setResourceInputSubTab: (tab) => set({ resourceInputSubTab: tab }),
 
   toggleResourceSelection: (projectId, resourceId) => {
-    set((state) => ({
-      projects: state.projects.map((p) =>
-        p.id !== projectId
-          ? p
-          : {
-              ...p,
-              resources: p.resources.map((r) =>
-                r.id === resourceId && !(r.type === 'mail' && ['queued', 'processing'].includes(r.processingStatus || '')) ? { ...r, selected: !r.selected } : r
-              ),
-            }
-      ),
-    }));
+    const resource = get().projects.find(p => p.id === projectId)?.resources.find(r => r.id === resourceId);
+    if (!resource) return;
+    set(state => ({ projects: state.projects.map(p => p.id !== projectId ? p : {
+      ...p, resources: changeSelection(projectId, p.resources, !resource.selected, resourceId),
+    }) }));
   },
 
   toggleAllResources: (projectId, selected) => {
-    set((state) => ({
-      projects: state.projects.map((p) =>
-        p.id !== projectId
-          ? p
-          : {
-              ...p,
-              resources: p.resources.map((r) => ({ ...r, selected: selected && !(r.type === 'mail' && ['queued', 'processing'].includes(r.processingStatus || '')) })),
-            }
-      ),
-    }));
+    set(state => ({ projects: state.projects.map(p => p.id !== projectId ? p : {
+      ...p, resources: changeSelection(projectId, p.resources, selected),
+    }) }));
   },
 
   toggleResourceToolbar: (resourceId) => {
@@ -732,9 +724,20 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     }));
   },
 
+  openMailViewer: (projectId, resourceId) => {
+    const project = get().projects.find(p => p.id === projectId);
+    if (!project?.resources.some(r => r.type === 'mail' && r.id === resourceId)) return;
+    set(state => ({
+      rightTabOpen: true,
+      sourceViewer: { kind: 'mail', projectId, resourceId, focusNonce: (state.sourceViewer?.focusNonce ?? 0) + 1 },
+    }));
+  },
+
   openPdfViewer: (projectId, resourceId, options) => {
     const project = get().projects.find((p) => p.id === projectId);
-    const pdf = project?.resources.flatMap((r) => r.type === 'pdf' ? [r] : r.attachedPdfs || [])
+    const pdf = project && resourceId === MAIL_OVERVIEW_REPORT_ID
+      ? buildMailOverviewReport(project).reportPdf
+      : project?.resources.flatMap((r) => r.type === 'pdf' ? [r] : r.attachedPdfs || [])
       .find((r) => r.id === resourceId || project?.resources.some((parent) => parent.id === resourceId && parent.type === 'mail' && parent.attachedPdfs?.length === 1 && parent.attachedPdfs[0].id === r.id));
     if (!pdf?.fileUrl) { get().addToast('warning', 'Không có file PDF gốc để mở.'); return; }
     if (options?.page && (!Number.isInteger(options.page) || options.page < 1 || options.page > pdf.pageCount)) {
@@ -752,7 +755,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
     set((state) => ({
       rightTabOpen: true,
-      pdfViewer: {
+      sourceViewer: {
+        kind: 'pdf',
         projectId,
         resourceId: pdf.id,
         targetPage,
@@ -760,29 +764,50 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         citationLabel: options?.citationLabel,
         citationQuote: options?.citationQuote,
         citationTokenizedQuote: options?.citationTokenizedQuote,
-        focusNonce: (state.pdfViewer?.focusNonce ?? 0) + 1,
+        focusNonce: (state.sourceViewer?.focusNonce ?? 0) + 1,
       },
     }));
   },
 
-  openMailOverviewReportPdf: (projectId) => {
+  openMailOverviewReportPdf: async (projectId, citation) => {
+    if (citation) {
+      const overview = () => get().projects.find(p => p.id === projectId)?.dailyOverview;
+      const current = overview();
+      if (!current?.pdf_version || current.date !== citation.date || citation.page > (current.pdf_pages ?? 0)) {
+        await get().loadProjectSection(projectId, 'resources');
+        if (get().activeProjectId !== projectId) return;
+      }
+      const report = overview();
+      if (!report?.pdf_version || report.date !== citation.date) {
+        get().addToast('warning', 'Chưa tải được báo cáo ngày ' + citation.date + '.');
+        return;
+      }
+      get().openPdfViewer(projectId, MAIL_OVERVIEW_REPORT_ID, {
+        page: citation.page,
+        citationLabel: 'Báo cáo ngày ' + citation.date + ' | tr. ' + citation.page,
+        citationQuote: citation.quote && detokenizeText(citation.quote, get().projectSecrets[projectId] ?? EMPTY_SECRETS),
+        citationTokenizedQuote: citation.quote,
+      });
+      return;
+    }
     void get().loadProjectSection(projectId, 'resources');
     set((state) => ({
       rightTabOpen: true,
-      pdfViewer: {
+      sourceViewer: {
+        kind: 'pdf',
         projectId,
         resourceId: MAIL_OVERVIEW_REPORT_ID,
         targetPage: 1,
-        focusNonce: (state.pdfViewer?.focusNonce ?? 0) + 1,
+        focusNonce: (state.sourceViewer?.focusNonce ?? 0) + 1,
       },
     }));
   },
 
-  closePdfViewer: () =>
+  closeSourceViewer: () =>
     set((state) => ({
-      pdfViewer: null,
+      sourceViewer: null,
       rightTabOpen:
-        state.pdfViewer?.resourceId === MAIL_OVERVIEW_REPORT_ID ? false : state.rightTabOpen,
+        state.sourceViewer?.resourceId === MAIL_OVERVIEW_REPORT_ID ? false : state.rightTabOpen,
     })),
 
   watchDailyOverviewUpdate: (projectId) => {
@@ -805,7 +830,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
                 ? {
                     ...p,
                     dailyOverview: incoming.dailyOverview,
-                    resources: preserveSelection(p.resources, incoming.resources),
+                    resources: preserveSelection(p.id, p.resources, incoming.resources),
                   }
                 : p
             ),
@@ -841,7 +866,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         const resources = await workspaceApi.loadResources(projectId);
         if (!get().projects.some((p) => p.id === projectId)) return;
         const result = job.result;
-        set((state) => ({ projects: state.projects.map((p) => p.id === projectId ? { ...p, dailyOverview: resources.dailyOverview, resources: preserveSelection(p.resources, resources.resources) } : p),
+        set((state) => ({ projects: state.projects.map((p) => p.id === projectId ? { ...p, dailyOverview: resources.dailyOverview, resources: preserveSelection(p.id, p.resources, resources.resources) } : p),
           ...(result ? { pendingMailRoutes: { ...state.pendingMailRoutes, [projectId]: result.ambiguous_messages.map((m) => ({
             messageId: m.message_id, senderEmail: m.sender_email, subject: m.subject, candidateProjectIds: m.candidate_project_ids,
           })) } } : {}) }));
@@ -850,12 +875,23 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         job = await workspaceApi.readEmailSync(projectId);
       }
       if (job.id) observedMailSyncJobs.set(projectId, job.id);
+      if (job.status === 'complete') set({ needsGmailReconnect: false });
+      if (job.error_code === 'gmail_auth' && !resumeOnly) set({ needsGmailReconnect: true });
       if (job.status !== 'idle') await get().loadProjectSecrets(projectId);
       if (job.status === 'error') get().addToast('warning', job.error || 'Đồng bộ bị gián đoạn; nội dung đã nhận vẫn được giữ lại.');
       else if (job.result?.failed || job.result?.errors.length) get().addToast('warning', job.result.errors[0]?.message || 'Một số email chưa xử lý xong.');
       else if (job.result?.ambiguous_messages.length) get().addToast('info', 'Có email chờ bạn chọn dự án.');
-      else if (job.status === 'complete') get().addToast('success', `Đã xử lý ${job.result?.new_processed || 0} email mới. Kết quả đã cập nhật từng thư.`);
+      else if (job.status === 'complete' && (job.result?.new_processed || !resumeOnly)) {
+        get().addToast('success', job.result?.new_processed
+          ? `Đã nhập và phân tích ${job.result.new_processed} email mới.`
+          : 'Chưa có thư mới trong nhãn dự án. Xem thư chờ phân loại ở biểu tượng chuông.');
+      }
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        set({ needsGmailReconnect: true });
+        get().addToast('warning', 'Hãy kết nối lại với Google để đồng bộ Gmail.');
+        return;
+      }
       if (get().projects.some((p) => p.id === projectId)) get().addToast('warning', describeError(error) + ' Nếu lượt đồng bộ đã bắt đầu, backend vẫn tiếp tục; mở lại dự án để xem trạng thái.');
     } finally {
       mailSyncWatchers.delete(projectId);
@@ -891,7 +927,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     try {
       await workspaceApi.retryEmailAnalysis(projectId, resourceId);
       const resources = await workspaceApi.loadResources(projectId);
-      set((state) => ({ projects: state.projects.map((p) => p.id === projectId ? { ...p, dailyOverview: resources.dailyOverview, resources: preserveSelection(p.resources, resources.resources) } : p) }));
+      set((state) => ({ projects: state.projects.map((p) => p.id === projectId ? { ...p, dailyOverview: resources.dailyOverview, resources: preserveSelection(p.id, p.resources, resources.resources) } : p) }));
       get().addToast('success', 'Đã phân tích lại email từ nội dung đã lưu.');
     } catch (error) { get().addToast('warning', describeError(error)); }
     finally { await get().loadProjectSecrets(projectId); }
@@ -905,11 +941,16 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       await workspaceApi.uploadProjectPdf(projectId, file);
       uploaded = true;
       const resources = await workspaceApi.loadResources(projectId);
-      set((state) => ({ projects: state.projects.map((p) => p.id === projectId ? { ...p, dailyOverview: resources.dailyOverview, resources: preserveSelection(p.resources, resources.resources) } : p) }));
+      set((state) => ({ projects: state.projects.map((p) => p.id === projectId ? { ...p, dailyOverview: resources.dailyOverview, resources: preserveSelection(p.id, p.resources, resources.resources) } : p) }));
       get().watchDailyOverviewUpdate(projectId);
       get().addToast('success', `Đã lưu ${file.name} vào dự án.`);
     } catch (error) {
-      get().addToast('warning', uploaded ? 'PDF đã lưu ở backend nhưng chưa tải lại được danh sách. Mở lại dự án, không cần tải file lên lần nữa.' : describeError(error));
+      if (!uploaded && isConnectionError(error)) {
+        await get().loadProjectSection(projectId, 'resources');
+        get().addToast('warning', 'Kết nối bị ngắt khi chờ xử lý PDF. Kiểm tra tài nguyên đã tải lại trước khi gửi lại tệp.');
+      } else {
+        get().addToast('warning', uploaded ? 'PDF đã lưu nhưng chưa tải lại được danh sách. Mở lại dự án để xem tệp.' : describeError(error));
+      }
     } finally {
       await get().loadProjectSecrets(projectId);
       set({ uploadingPdfProjectId: null });
@@ -927,9 +968,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         const nextToolbars = { ...state.expandedToolbarByResourceId };
         delete nextToolbars[resource.id];
         const viewingDeleted =
-          state.pdfViewer?.projectId === projectId &&
-          (state.pdfViewer.resourceId === resource.id ||
-            state.pdfViewer.resourceId.startsWith(`${resource.id}:pdf:`));
+          state.sourceViewer?.projectId === projectId &&
+          (state.sourceViewer.resourceId === resource.id ||
+            state.sourceViewer.resourceId.startsWith(`${resource.id}:pdf:`));
         return {
           projects: state.projects.map((p) =>
             p.id === projectId
@@ -937,7 +978,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
               : p
           ),
           expandedToolbarByResourceId: nextToolbars,
-          pdfViewer: viewingDeleted ? null : state.pdfViewer,
+          sourceViewer: viewingDeleted ? null : state.sourceViewer,
         };
       });
       const label = resource.type === 'pdf' ? resource.fileName : resource.subject;
@@ -1048,9 +1089,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     if (get().regeneratingSolutionsResourceId) return false;
     const resource = get().projects.find((p) => p.id === projectId)?.resources.find((r) => r.id === resourceId);
     if (!resource) return false;
+    const revision = resource.solutionRevision || 0;
     set({ regeneratingSolutionsResourceId: resourceId });
     try {
-      const result = await workspaceApi.refineSolutions(projectId, resourceId, constraint.trim(), resource.solutionRevision || 0);
+      const result = await workspaceApi.refineSolutions(projectId, resourceId, constraint.trim(), revision);
       set((state) => ({ projects: state.projects.map((p) => p.id === projectId ? {
         ...p, resources: p.resources.map((r) => r.id === resourceId ? { ...r, ...result, selectedSolutionId: undefined } : r),
       } : p) }));
@@ -1058,6 +1100,19 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       get().addToast('success', 'Đã cập nhật phương án và lưu ràng buộc.');
       return true;
     } catch (error) {
+      const connectionLost = isConnectionError(error);
+      if (connectionLost || (error instanceof ApiError && error.status === 409)) {
+        await get().loadProjectSection(projectId, 'resources');
+        const latest = get().projects.find((p) => p.id === projectId)?.resources.find((r) => r.id === resourceId);
+        if (latest && (latest.solutionRevision || 0) > revision) {
+          get().addToast('info', 'Đã tải lại phương án mới nhất đã lưu cho tài nguyên.');
+          return false;
+        }
+      }
+      if (connectionLost) {
+        get().addToast('warning', 'Kết nối bị ngắt khi chờ đề xuất. Hãy kiểm tra phương án đã lưu trước khi gửi lại.');
+        return false;
+      }
       get().addToast('warning', describeError(error));
       return false;
     } finally { set({ regeneratingSolutionsResourceId: null }); }
@@ -1149,9 +1204,13 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const text = redactChatInput(rawText, secrets);
     const inlineReferences = attachments?.inlineReferences?.map((reference) => redactChatInput(reference, secrets));
     if (!state.selectedModelId) { get().addToast('warning', 'Hãy lưu provider và chọn model trước khi chat.'); return false; }
-    const availableIds = new Set(project.resources.flatMap((resource) => resource.type === 'mail'
+    const availableIds = new Set(project.resources.filter(r => r.selected).flatMap((resource) => resource.type === 'mail'
       ? [resource.id, ...(resource.attachedPdfs || []).map((pdf) => pdf.id)] : [resource.id]));
     const mentionedIds = (attachments?.resourceIds || []).filter((id) => availableIds.has(id));
+    if (mentionedIds.length !== (attachments?.resourceIds || []).length) {
+      get().addToast('warning', 'Hãy chọn lại nguồn được nhắc bằng @ hoặc gỡ nguồn đó khỏi tin nhắn.');
+      return false;
+    }
     const resourceIds = [...new Set([...mentionedIds, ...project.resources.filter((r) => r.selected).map((r) => r.id)])];
     if (resourceIds.length > 30) {
       get().addToast('warning', 'Một lượt chat hỗ trợ tối đa 30 tài nguyên. Hãy bỏ bớt tài nguyên đã chọn.');
@@ -1160,11 +1219,13 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const session = state.chatSessions.find((s) => s.id === state.activeSessionId && s.projectId === project.id);
     const localId = session?.id || nextId('pending-session');
     const replyId = nextId('stream-reply'), now = new Date().toISOString();
+    const turnId = crypto.randomUUID();
     const chosenModel = state.modelProviders.flatMap((p) => p.models).find((m) => m.id === state.selectedModelId);
     const messages: ChatMessage[] = [
       { id: nextId('pending-user'), role: 'user', content: text, timestamp: now, inlineReferences },
       { id: replyId, role: 'agent', content: '', timestamp: now, streamStatus: 'streaming',
-        modelId: chosenModel?.modelId || chosenModel?.name, processingSteps: ['Đang gửi yêu cầu…'] },
+        modelId: chosenModel?.modelId || chosenModel?.name, providerId: chosenModel?.providerId,
+        processingSteps: ['Đang gửi yêu cầu…'] },
     ];
     set((current) => ({ isAgentResponding: true, activeSessionId: localId,
       chatSessions: session ? current.chatSessions.map((s) => s.id === localId ? { ...s, messages: [...s.messages, ...messages] } : s)
@@ -1174,8 +1235,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     }));
     let posted = false;
     let savedSessionId: string | null = null;
+    let recoveredSession: ChatSession | null = null;
     try {
-      await streamChat(project.id, session && !session.isLocal ? session.id : null, text,
+      await streamChat(project.id, session && !session.isLocal ? session.id : null, turnId, text,
         resourceIds, state.selectedModelId, (event) => {
           if (event.type === 'delta') patchReply((m) => ({ content: m.content + event.text }));
           else if (event.type === 'summary') patchReply((m) => ({ reasoning: (m.reasoning || '') + event.text }));
@@ -1189,15 +1251,24 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
               calendarDrafts: (event.calendar_data?.drafts || []).map(calendarApi.toCalendarDraftItem),
               emailDraft: event.email_draft ?? undefined }));
           }
-        }, { ...attachments, inlineReferences, resourceIds: mentionedIds });
+        }, { ...attachments, inlineReferences, resourceIds: mentionedIds }).catch(async (error: unknown) => {
+          if (!(error instanceof ChatStreamInterrupted)) throw error;
+          patchReply((message) => ({ processingSteps: [...(message.processingSteps || []), 'Đang tìm câu trả lời đã lưu…'] }));
+          recoveredSession = await workspaceApi.recoverChatTurn(project.id, turnId);
+          if (!recoveredSession) {
+            throw new Error('Kết nối bị ngắt. Mở lại lịch sử để kiểm tra kết quả trước khi gửi lại.');
+          }
+          posted = true;
+          savedSessionId = recoveredSession.id;
+        });
       if (!savedSessionId) throw new Error('Chưa nhận được định danh phiên đã lưu.');
       const realId = savedSessionId;
-      set((current) => ({ chatSessions: current.chatSessions.map((s) => s.id === localId ? { ...s, id: realId, isLocal: false } : s),
+      set((current) => ({ chatSessions: current.chatSessions.map((s) => s.id === localId ? recoveredSession ?? { ...s, id: realId, isLocal: false } : s),
         activeSessionId: current.activeSessionId === localId ? realId : current.activeSessionId }));
       // The streamed answer remains visible even if the refresh below fails.
-      const [savedSession, resources] = await Promise.all([workspaceApi.loadSession(project.id, realId), workspaceApi.loadResources(project.id)]);
+      const [savedSession, resources] = await Promise.all([recoveredSession ?? workspaceApi.loadSession(project.id, realId), workspaceApi.loadResources(project.id)]);
       set((current) => current.projects.some((p) => p.id === project.id) ? ({
-        projects: current.projects.map((p) => p.id === project.id ? { ...p, dailyOverview: resources.dailyOverview, resources: preserveSelection(p.resources, resources.resources) } : p),
+        projects: current.projects.map((p) => p.id === project.id ? { ...p, dailyOverview: resources.dailyOverview, resources: preserveSelection(p.id, p.resources, resources.resources) } : p),
         chatSessions: current.chatSessions.map((s) => s.id === realId ? savedSession : s),
       }) : current);
       return true;

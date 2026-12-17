@@ -1,0 +1,39 @@
+\section{Bàn giao kho A}
+Các ảnh chụp lấy từ ứng dụng chạy bằng Docker trên dự án diễn tập.
+Bộ EML được nạp cục bộ trước khi mở giao diện.
+
+\textbf{Bước 1. Mở hồ sơ.} Từ danh sách thư dự án trong
+Hình~\ref{fig:demo-nguon}, người điều phối mở PDF đính kèm \emph{Phụ lục
+tiếp nhận lô 12 kiện}. Hình~\ref{fig:demo-pdf} là trang điều kiện nhận xe.
+
+\ReportFigurePair
+  {demo_tai_nguyen.png}{Danh sách thư của dự án diễn tập}{fig:demo-nguon}
+  {demo_phu_luc_trang_2.png}{Phụ lục tiếp nhận, trang 2}{fig:demo-pdf}
+
+\textbf{Bước 2. Đối chiếu hai nguồn.} Người điều phối hỏi về giờ xe và kiện
+còn vướng. Hình~\ref{fig:demo-chat} cho thấy ứng dụng hiển thị riêng trích
+dẫn từ phụ lục và phiếu kiểm đếm.
+
+\ReportFigure{demo_hoi_dap.png}{Câu trả lời với trích dẫn PL-01 và KK-02}{fig:demo-chat}
+
+\textbf{Bước 3. Chọn phương án phản hồi.} Người điều phối mở thư khách, thêm
+ràng buộc một người trực kho và đề xuất lại. Hộp chọn trong
+Hình~\ref{fig:demo-giai-phap} xếp phương án kiểm tra điều kiện kho trước
+khi xác nhận với khách lên đầu.
+
+Bản nháp thư tương ứng xuất hiện trong hộp rà soát ở
+Hình~\ref{fig:demo-nhap-thu}.
+
+\ReportFigurePair
+  {demo_phuong_an.png}{Phương án xử lý theo ràng buộc trực kho}{fig:demo-giai-phap}
+  {demo_nhap_thu.png}{Bản nháp phản hồi theo phương án được chọn}{fig:demo-nhap-thu}
+
+\textbf{Bước 4. Lưu lịch và mở tổng quan.} Nháp được tạo từ thư đề nghị
+giữ giờ. Mốc giờ được cập nhật qua API nháp theo dữ kiện thư. Sau khi mở lại
+giao diện, lịch vẫn ở danh sách chưa chốt trong Hình~\ref{fig:demo-lich}.
+Hình~\ref{fig:demo-tong-quan} cho thấy giao diện mở báo cáo tổng quan PDF
+từ dữ liệu dự án đã nhập.
+
+\ReportFigurePair
+  {demo_nhap_lich.png}{Nháp lịch nhận lô BG-1211}{fig:demo-lich}
+  {demo_bao_cao_ngay.png}{Bản PDF tổng quan thư trong ngày}{fig:demo-tong-quan}

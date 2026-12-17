@@ -1,0 +1,33 @@
+\section{Triển khai vận hành và xử lý các sự cố kỹ thuật}
+Hai dịch vụ Compose nhận kết nối từ máy cục bộ. Thay đổi mã hoặc cấu hình
+biên dịch giao diện cần dựng lại ảnh container tương ứng. Địa chỉ chuyển
+hướng OAuth và địa chỉ giao diện cần khớp với môi trường. Thư mục
+\codelink{./data} giữ dữ liệu qua các lần khởi động lại. Bản sao lưu chứa
+mã truy cập và khóa mã hóa nên cần được giới hạn quyền truy cập.
+
+Bảng~\ref{tab:su-co} trình bày các lỗi đã gặp khi xử lý thư, hiển thị tài
+liệu và truy vấn tệp đính kèm, cùng cách xử lý trong ứng dụng.
+
+\begin{table}[H]
+\centering
+\caption{Sự cố, nguyên nhân và cách xử lý}\label{tab:su-co}
+\tabledensity
+\begin{tabularx}{\linewidth}{@{}L{37mm}YY@{}}
+\toprule
+\textbf{Triệu chứng} & \textbf{Nguyên nhân} & \textbf{Cách xử lý} \\
+\midrule
+Phân tích thư thất bại &
+Phản hồi của mô hình không khớp cấu trúc JSON yêu cầu. &
+Thông báo trường sai để mô hình sửa một lượt. Nếu vẫn sai, báo lỗi phân tích (xem \codelink{services/email_analysis.py}). \\
+Trích dẫn PDF bị lặp hoặc dẫn đến tài liệu đã xóa &
+Giao diện chưa xử lý đủ liên kết trùng và nguồn không còn trong dự án. &
+Gộp liên kết trùng và vô hiệu hóa trích dẫn đã mất nguồn (xem \codelink{CitationMarkdown.tsx}). \\
+Trình xem không mở được báo cáo PDF khi qua Nginx &
+Chính sách kết nối thiếu loại địa chỉ \codelink{blob:} và \codelink{data:}. &
+Cho phép trình xem truy cập báo cáo được tạo tại trình duyệt (xem \codelink{nginx.conf}). \\
+Hỏi về PDF đính kèm trả HTTP 404 &
+Kiểm tra đầu vào nhận mã tài liệu độc lập hoặc mã thư. &
+Dùng mã của thư chứa PDF khi gửi câu hỏi (xem \codelink{api/chat.py}). \\
+\bottomrule
+\end{tabularx}
+\end{table}

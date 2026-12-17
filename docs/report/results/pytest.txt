@@ -1,0 +1,28 @@
+Đo ngày 10/12/2026 trên nhánh work-in-progress.
+
+Lệnh đầy đủ (từ backend):
+  .venv/bin/python -m pytest tests -q
+
+Kết quả:
+  Dừng thu thập tại tests/test_email_folders_and_digest.py.
+  ImportError: cannot import name 'match_folder_rule' from 'app.agents.email_agent'.
+
+Lệnh kiểm tra các tệp còn lại (từ backend):
+  find "$PWD/tests" -maxdepth 1 -name 'test_*.py' ! -name test_email_folders_and_digest.py -print0 |
+    sort -z | xargs -0 .venv/bin/python -m pytest -q
+
+Kết quả:
+FAILED tests/test_agents_and_api.py::test_email_folders_endpoint - assert 401...
+FAILED tests/test_calendar_extraction.py::test_low_confidence_and_ambiguous_event_needs_confirmation
+FAILED tests/test_calendar_extraction.py::test_dry_run_does_not_create_ics - ...
+FAILED tests/test_chat_sessions.py::test_chat_endpoint_persistence - Attribut...
+FAILED tests/test_email_polling.py::test_email_poller_deduplication_and_processing
+FAILED tests/test_gmail_send.py::test_gmail_send_email_success - AssertionErr...
+FAILED tests/test_pagination_and_views.py::test_calendar_pagination - assert ...
+FAILED tests/test_projects.py::test_label_conflict_is_atomic_and_undo_keeps_reservation
+FAILED tests/test_projects.py::test_resources_sessions_and_legacy_endpoints_are_isolated
+FAILED tests/test_projects.py::test_project_chat_persists_only_its_context_without_actions
+FAILED tests/test_projects.py::test_pdf_upload_is_persistent_and_file_cannot_cross_project
+FAILED tests/test_projects.py::test_calendar_default_and_duplicate_cannot_move_between_projects
+FAILED tests/test_tasks_and_notifications.py::test_calendar_upcoming_events
+13 failed, 137 passed, 360 warnings in 13.76s

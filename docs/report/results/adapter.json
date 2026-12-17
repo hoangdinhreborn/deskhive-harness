@@ -1,0 +1,23 @@
+{
+  "samples": [
+    {
+      "adapter_s": 5.7256207010068465,
+      "valid_text": true,
+      "fallback": false,
+      "timings_ns": {}
+    },
+    {
+      "adapter_s": 5.743014128995128,
+      "valid_text": true,
+      "fallback": false,
+      "timings_ns": {}
+    },
+    {
+      "adapter_s": 5.430688947002636,
+      "valid_text": true,
+      "fallback": false,
+      "timings_ns": {}
+    }
+  ],
+  "median_adapter_s": 5.7256207010068465
+}

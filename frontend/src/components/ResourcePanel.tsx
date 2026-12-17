@@ -1,3 +1,5 @@
+import { startGoogleLogin } from '../lib/google-auth-api';
+import { canSelectSource } from '../lib/resource-selection';
 import {
   IconArrowsSort,
   IconCheck,
@@ -14,7 +16,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import { selectPdfViewer, useWorkspaceStore } from '../store/useWorkspaceStore';
 import type {
   Project,
   MailResource,
@@ -117,11 +119,12 @@ export function ResourcePanel({ project, onMeasureMinWidth, loading = false, loa
   const resourceViewMode = useWorkspaceStore((s) => s.resourceViewMode);
   const resourceInputSubTab = useWorkspaceStore((s) => s.resourceInputSubTab);
   const expandedToolbarByResourceId = useWorkspaceStore((s) => s.expandedToolbarByResourceId);
-  const pdfViewer = useWorkspaceStore((s) => s.pdfViewer);
+  const pdfViewer = useWorkspaceStore(selectPdfViewer);
   const uploadingPdfProjectId = useWorkspaceStore((s) => s.uploadingPdfProjectId);
   const isUploadingPdf = uploadingPdfProjectId === project.id;
   const pendingMailRoutes = useWorkspaceStore((s) => s.pendingMailRoutes);
   const routeMailToProject = useWorkspaceStore((s) => s.routeMailToProject);
+  const needsGmailReconnect = useWorkspaceStore(s => s.needsGmailReconnect);
   const isSyncingMail = useWorkspaceStore((s) => s.syncingMailProjectIds.includes(project.id));
 
   const setResourceSort = useWorkspaceStore((s) => s.setResourceSort);
@@ -238,13 +241,13 @@ export function ResourcePanel({ project, onMeasureMinWidth, loading = false, loa
     [project.resources, expandedToolbarByResourceId]
   );
 
-  const selectableResources = project.resources.filter((r) => !(r.type === 'mail' && ['queued', 'processing'].includes(r.processingStatus || '')));
+  const selectableResources = project.resources.filter(canSelectSource);
   const allSelected = selectableResources.length > 0 && selectableResources.every((r) => r.selected);
 
   const renderResourceWrapper = (item: ResourceItem) => {
     const activeToolbarTab = expandedToolbarByResourceId[item.id] ?? null;
     const isExpanded = Boolean(activeToolbarTab);
-    const pending = item.type === 'mail' && (item.processingStatus === 'queued' || item.processingStatus === 'processing');
+    const pending = !canSelectSource(item);
 
     return (
       <div
@@ -457,6 +460,14 @@ export function ResourcePanel({ project, onMeasureMinWidth, loading = false, loa
 
       {/* content-right-tab.header: stacked -> input-component + tool-component */}
       <div className="shrink-0 p-4 flex flex-col gap-3">
+        {needsGmailReconnect && (
+          <div role="alert" className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-control)] px-3 py-2 text-sm">
+            <span>Gmail cần xác thực lại.</span>
+            <button type="button" onClick={startGoogleLogin} className="font-semibold text-[var(--accent-ink)] underline">
+              Kết nối lại với Google
+            </button>
+          </div>
+        )}
         {/* input-component: horizontal, equal buttons "Đồng bộ" & "Tải lên" */}
         <div className="grid grid-cols-2 gap-2.5">
           <button
@@ -626,7 +637,7 @@ export function ResourcePanel({ project, onMeasureMinWidth, loading = false, loa
               <input
                 type="checkbox"
                 checked={allSelected}
-                disabled={project.resources.length === 0}
+                disabled={selectableResources.length === 0}
                 onChange={(e) => toggleAllResources(project.id, e.target.checked)}
                 className="w-4 h-4 accent-[#14213D] dark:accent-[#A8B5CE] shrink-0 cursor-pointer"
               />

@@ -1,0 +1,51 @@
+\chapter{Triển khai}
+
+\noindent\textbf{Cấu trúc thực thi}
+
+Giao diện React được dựng bằng Vite và phục vụ qua Nginx. Nginx chuyển tiếp
+đường dẫn \codelink{/api/} sang backend FastAPI. SQLite và các tệp làm việc
+nằm trong thư mục \codelink{data/} được gắn vào backend. Hai cổng công bố
+ở cấu hình Compose là 3000 cho giao diện và 8000 cho backend, cùng chỉ
+lắng nghe trên địa chỉ cục bộ.
+
+\medskip
+\noindent\textbf{Chạy bằng Docker Compose}
+
+Tại thư mục gốc của repo, tạo \codelink{.env} từ
+\codelink{.env.example} nếu chưa có. Chuẩn bị thông tin kết nối Google và
+mô hình theo chương~\ref{chap:ket-noi}, sau đó khởi động:
+
+\begin{verbatim}
+docker compose up --build -d
+docker compose ps
+curl -fsS http://localhost:8000/health
+\end{verbatim}
+
+Giao diện ở \url{http://localhost:3000} và đặc tả OpenAPI ở
+\url{http://localhost:8000/docs}. Sau khi đổi mã nguồn hoặc cấu hình
+biên dịch \codelink{VITE_API_BASE_URL}, chạy lại lệnh dựng container.
+Đổi biến môi trường của backend cần tạo lại container để cấu hình mới
+có hiệu lực.
+
+\medskip
+\noindent\textbf{Chạy trực tiếp khi phát triển}
+
+\noindent Backend dùng Python 3.13 theo Dockerfile. Từ thư mục
+\codelink{backend/}, chạy trong môi trường ảo Python:
+
+\begin{verbatim}
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app \
+  --host 127.0.0.1 --port 8000 --reload
+\end{verbatim}
+
+\noindent Trong cửa sổ khác, dùng Node.js 24 và pnpm 12.15.0 tại thư mục
+\codelink{frontend/}:
+
+\begin{verbatim}
+pnpm install --frozen-lockfile
+pnpm dev
+\end{verbatim}
+
+Ở chế độ phát triển, giao diện dùng \codelink{http://localhost:8000}
+làm địa chỉ API khi không đặt \codelink{VITE_API_BASE_URL}.

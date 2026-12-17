@@ -1,0 +1,43 @@
+\chapter{Kết nối Google và mô hình}\label{chap:ket-noi}
+
+\noindent\textbf{Google OAuth 2.0}
+\begin{enumerate}
+  \item Bật Gmail API và Google Calendar API cho dự án Google Cloud.
+  Nếu ứng dụng còn ở chế độ thử nghiệm, thêm các tài khoản dùng để thử
+  vào danh sách người dùng thử nghiệm.
+  \item Với loại ứng dụng web, đăng ký chính xác địa chỉ
+  \url{http://localhost:8000/api/auth/google/callback}. Lưu tệp
+  thông tin kết nối tại \codelink{data/tokens/google_credentials.json}
+  hoặc đặt đường dẫn qua \codelink{GOOGLE_CREDENTIALS_PATH}.
+  \item Cấu hình \codelink{GOOGLE_OAUTH_REDIRECT_URI} khớp địa chỉ đã đăng
+  ký và \codelink{GOOGLE_OAUTH_FRONTEND_URL} khớp địa chỉ giao diện.
+  Ở môi trường cục bộ, dùng \codelink{localhost} nhất quán khi mở
+  trình duyệt và khai báo địa chỉ.
+  \item Đăng nhập từ giao diện. Kiểm tra hai quyền kết nối bằng
+  \codelink{GET /api/auth/google/status}. API này cho biết trạng thái lưu
+  tại backend, phù hợp để kiểm tra cấu hình trước khi thử nghiệp vụ.
+\end{enumerate}
+
+Backend giữ mã truy cập và làm mới ở vùng dữ liệu cục bộ. Khi vận hành
+trên tên miền, dùng địa chỉ HTTPS và khai báo lại cả đích chuyển hướng
+OAuth lẫn địa chỉ giao diện. Chi tiết của phiên kết nối nằm trong
+\codelink{docs/google-oauth.md}.
+
+\medskip
+\noindent\textbf{Dịch vụ suy luận}
+
+Nếu dùng \ReportRuntime{}, khởi động Ollama trên máy chủ và kiểm tra mô
+hình bằng \codelink{ollama list}. Giá trị \codelink{OLLAMA_MODEL} phải
+khớp tên mô hình đã cài. Compose dùng
+\codelink{http://host.docker.internal:11434} để backend gọi Ollama. Trên
+Linux, dịch vụ Ollama cần nhận kết nối từ container. Docker Compose
+khởi động giao diện và backend. Mô hình được chuẩn bị riêng trên máy
+chạy dịch vụ suy luận.
+
+Với dịch vụ tương thích khác, cấu hình địa chỉ, mã mô hình và giao thức
+qua \codelink{LLM_BASE_URL}, \codelink{LLM_MODEL} và
+\codelink{LLM_PROTOCOL}. Nếu cần khóa, \codelink{LLM_API_KEY_ENV} chỉ
+tên biến môi trường chứa khóa. Các giá trị khởi tạo được dùng cho cơ sở
+dữ liệu mới. Với hệ thống đã chạy, sửa cấu hình nhà cung cấp và chọn lại
+mô hình trong ứng dụng. Chọn đúng loại giao thức tương ứng với dịch vụ
+Ollama, OpenAI Chat, OpenAI Responses hoặc Anthropic Messages.

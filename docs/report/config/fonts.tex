@@ -1,0 +1,15 @@
+% Dùng tên file để TeX tìm thấy font đi kèm bản phân phối trên các hệ điều hành.
+\setmainfont{texgyretermes-regular.otf}[
+  BoldFont = texgyretermes-bold.otf,
+  ItalicFont = texgyretermes-italic.otf,
+  BoldItalicFont = texgyretermes-bolditalic.otf
+]
+\setsansfont{texgyreheros-regular.otf}[
+  BoldFont = texgyreheros-bold.otf,
+  ItalicFont = texgyreheros-italic.otf,
+  BoldItalicFont = texgyreheros-bolditalic.otf
+]
+\setmathfont{texgyretermes-math.otf}
+\IfFontExistsTF{Times New Roman}
+  {\newfontfamily\ReportCoverFont{Times New Roman}}
+  {\newfontfamily\ReportCoverFont{TeX Gyre Termes}}

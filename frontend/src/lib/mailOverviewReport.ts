@@ -1,3 +1,4 @@
+import { baseUrl } from './api-client';
 import { DEFAULT_CUSTOM_RECURRENCE } from '../data/seedData';
 import type { MailResource, PdfPage, PdfResource, Project, ProjectSecret } from '../types/workspace';
 import { stripReportCitations } from './reportCitations';
@@ -37,11 +38,14 @@ export function buildMailOverviewReport(project: Project, secrets: ProjectSecret
     },
   ];
   const reportPdf: PdfResource = {
-    id: `${MAIL_OVERVIEW_REPORT_ID}::${project.id}::${day}`,
+    id: MAIL_OVERVIEW_REPORT_ID,
+    fileUrl: memory?.pdf_version
+      ? `${baseUrl}/api/projects/${encodeURIComponent(project.id)}/overview.pdf?version=${encodeURIComponent(memory.pdf_version)}`
+      : undefined,
     type: 'pdf', fileName: `Báo cáo tổng quan trong ngày ${day}.pdf`,
-    fileSize: '', pageCount: pages.length, documentCode: `BC-MAIL-${project.id.toUpperCase()}`,
+    fileSize: '', pageCount: memory?.pdf_pages ?? pages.length, documentCode: `BC-MAIL-${project.id.toUpperCase()}`,
     issuedDate: day, createdAt: `${day}T00:00:00+07:00`, selected: false,
-    summaryMarkdown: resolvedMarkdown, solutions: [], pages,
+    summaryMarkdown: resolvedMarkdown, solutions: [], pages: memory?.pdf_version ? [] : pages,
     schedule: { title: '', date: day, startTime: '', endTime: '', allDay: false,
       repeat: 'Does not repeat', customRepeat: { ...DEFAULT_CUSTOM_RECURRENCE },
       hasDeadline: false, deadlineDate: '', description: '', isApproved: false },

@@ -1,0 +1,17 @@
+\section{Phân loại và đồng bộ thư}
+Người điều phối liên kết nhãn Gmail với dự án và thiết lập quy tắc theo
+người gửi, tên miền hoặc tiêu đề. Dịch vụ theo dõi hộp thư đến Gmail (Inbox) và đối chiếu thông tin thư với
+quy tắc của các dự án. Khi xác định được đích và
+nhãn vẫn hợp lệ, dịch vụ gắn nhãn và đánh dấu yêu cầu đồng bộ. Luồng nhập
+sau đó lưu thư gốc, PDF đính kèm và kết quả phân tích. Hình~\ref{fig:inbox}
+thể hiện các điểm rẽ quyết định. Gmail biểu diễn việc phân nhóm bằng nhãn
+trên thư.\sourcecite{gmail}
+
+Thư khớp nhiều dự án được đưa vào danh sách cần rà soát. Với thư chưa có
+quy tắc khớp, người dùng có thể bật phân loại bằng mô hình cục bộ. Sau một
+lần chuyển có kết quả chưa chắc chắn, dịch vụ đối chiếu lại trạng thái
+Gmail trước khi xác nhận. Khi đồng bộ lặp lại, khóa định danh thư trong
+phạm vi dự án ngăn tạo thêm bản ghi cho cùng thư
+(xem \codelink{services/inbox_routing.py} và \codelink{services/email_ingest.py}).
+
+\ReportFigure{phan_loai_inbox.png}{Luồng phân loại thư Gmail vào dự án}{fig:inbox}

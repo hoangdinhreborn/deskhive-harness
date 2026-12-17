@@ -1,0 +1,51 @@
+\section{Tài nguyên và thao tác duyệt}
+Lấy mã dự án từ \codelink{GET /api/projects}. Gửi
+\codelink{project_id} ở phần truy vấn đối với API theo dự án. Các API
+đọc thông tin dự án và danh sách tài nguyên của dự án đã nhận mã qua
+đường dẫn. Trong Bảng~\ref{tab:api}, thay \codelink{PROJECT_ID} bằng mã dự án. Đặc tả đầy đủ có ở \url{http://localhost:8000/docs} khi
+backend hoạt động.
+
+\begin{table}[H]
+\centering
+\caption{Các API tích hợp chính}\label{tab:api}
+\tabledensity
+\begin{tabularx}{\linewidth}{@{}L{77mm}Y@{}}
+\toprule
+\textbf{API} & \textbf{Hành vi} \\
+\midrule
+\codelink{GET /api/projects/PROJECT_ID/resources} &
+Lấy thư, tài liệu và tổng quan của dự án. \\
+\codelink{POST /api/emails/sync-jobs} &
+Yêu cầu đồng bộ thư. Theo dõi qua \codelink{GET /api/emails/sync-jobs/current}. \\
+\codelink{POST /api/documents/summarize-pdf} &
+Nhận PDF trong trường \codelink{file} của yêu cầu \codelink{multipart/form-data}. \\
+\codelink{POST /api/chat/stream} &
+Nhận câu hỏi và danh sách nguồn, trả trạng thái và kết quả bằng Server-Sent Events (SSE). \\
+\codelink{POST /api/emails/reply-draft} và \codelink{POST /api/emails/reply-send} &
+Soạn nháp, sau đó gửi khi có yêu cầu duyệt. \\
+\codelink{POST /api/calendar/drafts} và \codelink{POST /api/calendar/events} &
+Tạo nháp, sau đó xác nhận ghi lịch với phiên bản nháp đang hiển thị. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\medskip
+\noindent\textbf{Tác vụ có bước duyệt}
+
+Yêu cầu duyệt lịch dùng \codelink{draft_id} và
+\codelink{expected_revision}. Khi lịch trùng và người dùng chấp nhận,
+yêu cầu mới có thể đặt \codelink{allow_conflicts} là \codelink{true}.
+Nếu nháp đã được sửa ở phiên làm việc khác, nạp lại nháp để lấy phiên
+bản mới. Dưới đây là cấu trúc JSON cho thao tác duyệt:
+
+\begin{verbatim}
+{
+  "draft_id": "<ma-nhap>",
+  "expected_revision": 1,
+  "allow_conflicts": false
+}
+\end{verbatim}
+
+\noindent Dùng phiên bản do API nháp trả về thay cho giá trị minh họa. Với Gmail, chỉ gọi gửi thư sau khi đã rà soát nội dung và người
+nhận. Khi chưa xác định kết quả của lần gửi, dùng cơ chế đối soát của
+giao diện trước khi thực hiện lần khác.

@@ -1,0 +1,20 @@
+\section{Kiến trúc tổng thể}
+Hình~\ref{fig:kien-truc} thể hiện các thành phần triển khai. Nginx phục vụ
+giao diện và chuyển tiếp \codelink{/api/} đến backend. Lớp router kiểm tra
+yêu cầu, xác định dự án và chọn dịch vụ áp dụng quy tắc nghiệp vụ. Thư viện tích hợp
+thực hiện yêu cầu Gmail, Calendar và suy luận qua bộ điều hợp. Tệp PDF,
+báo cáo và dữ liệu kết nối nằm trong vùng \codelink{./data} được gắn vào
+container backend. Chat dùng sự kiện do máy chủ gửi
+(Server-Sent Events, SSE) để truyền trạng thái và kết quả.
+
+\ReportFigure[.66\linewidth]{kien_truc_tong_the.png}{Thành phần triển khai và đường trao đổi dữ liệu}{fig:kien-truc}
+
+\codelink{POST /api/chat/stream} xác minh dự án, phiên và tài nguyên trước
+khi mở luồng. Hình~\ref{fig:sequence} mô tả lượt chat từ kiểm tra đầu vào đến
+lưu dữ liệu. Mã định danh bằng chứng liên kết câu trả lời với đoạn văn bản
+đã truy xuất (xem \codelink{services/chat_runtime.py}). Khi một lượt sinh JSON sai cấu trúc hoặc trích dẫn sai ID, bộ
+điều phối có thể yêu cầu sửa trong giới hạn lượt gọi. Hai API xử lý PDF và
+tinh chỉnh phương án dùng luồng phản hồi riêng để giữ kết nối đến khi có
+kết quả.
+
+\ReportFigure{trinh_tu_chat.png}{Trình tự kiểm tra, xử lý và lưu một lượt chat}{fig:sequence}

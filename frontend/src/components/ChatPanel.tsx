@@ -23,7 +23,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { resolvePdfCitationTarget } from '../data/mockPdfDocuments';
 import { buildMailOverviewReport, MAIL_OVERVIEW_REPORT_ID } from '../lib/mailOverviewReport';
 import { getWeekGroupKey } from '../utils/format';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import { selectPdfViewer, useWorkspaceStore } from '../store/useWorkspaceStore';
 import { detokenizeText, EMPTY_SECRETS } from '../lib/secret-box';
 import type { ProjectSecret } from '../types/workspace';
 import type { CalendarDraftItem, ChatToolName, ModelItem, Project } from '../types/workspace';
@@ -31,6 +31,7 @@ import { CalendarDraftDialog } from './CalendarDraftForm';
 import { ChatEmailDraftCard } from './ChatEmailDraftCard';
 import {
   CitationMarkdown,
+  copyableAnswer,
   extractCitationEntries,
   type ExtractedCitation,
 } from './CitationMarkdown';
@@ -111,7 +112,7 @@ export function ChatPanel({ project, onMeasureMinWidth }: ChatPanelProps) {
   const projectSecrets = useWorkspaceStore((s) => s.projectSecrets[project.id] ?? EMPTY_SECRETS);
   const openPdfViewer = useWorkspaceStore((s) => s.openPdfViewer);
   const openMailOverviewReportPdf = useWorkspaceStore((s) => s.openMailOverviewReportPdf);
-  const pdfViewer = useWorkspaceStore((s) => s.pdfViewer);
+  const pdfViewer = useWorkspaceStore(selectPdfViewer);
 
   const [inputValue, setInputValue] = useState('');
   const updatingDailyOverviewProjectIds = useWorkspaceStore((s) => s.updatingDailyOverviewProjectIds);
@@ -470,7 +471,7 @@ export function ChatPanel({ project, onMeasureMinWidth }: ChatPanelProps) {
                   {isDailyReportUpdating
                     ? 'Đang cập nhật báo cáo tổng quan trong ngày…'
                     : project.dailyOverview
-                      ? `${project.dailyOverview.email_count} email trong ngày · Luôn dùng khi chat`
+                      ? `${project.dailyOverview.email_count} email trong ngày · Chat theo nguồn đã chọn`
                       : 'Báo cáo email trong ngày'}
                 </span>
                 <button
@@ -532,6 +533,11 @@ export function ChatPanel({ project, onMeasureMinWidth }: ChatPanelProps) {
               }
 
               const streaming = msg.streamStatus === 'streaming';
+              const matchingModels = msg.modelId ? allAvailableModels.filter((model) =>
+                (model.modelId || model.name) === msg.modelId &&
+                (!msg.providerId || model.providerId === msg.providerId)
+              ) : [];
+              const modelDisplayName = matchingModels.length === 1 ? matchingModels[0].name : msg.modelId;
               const reasoningOpen = expandedReasoning[msg.id] ?? streaming;
               const elapsed = streaming ? Math.max(0, Math.floor((clock - new Date(msg.timestamp).getTime()) / 1000)) : msg.reasoningDurationSec;
               const citationEntries = extractCitationEntries(
@@ -544,7 +550,7 @@ export function ChatPanel({ project, onMeasureMinWidth }: ChatPanelProps) {
 
               return (
                 <div key={msg.id} className="flex flex-col items-start gap-2 max-w-[92%]">
-                  {msg.modelId && <span className="text-[12px] text-[var(--text-muted)]">{msg.modelId}{msg.fallbackUsed ? ' · Model dự phòng VRAM' : ''}</span>}
+                  {modelDisplayName && <span className="text-[12px] text-[var(--text-muted)]">{modelDisplayName}{msg.fallbackUsed ? ' · Model dự phòng VRAM' : ''}</span>}
                   {/* Agent response header: ghost reasoning block */}
                   {(msg.reasoning || msg.processingSteps?.length || streaming) && (
                     <div className="w-full max-w-[660px] flex flex-col items-start gap-1">
@@ -609,7 +615,7 @@ export function ChatPanel({ project, onMeasureMinWidth }: ChatPanelProps) {
                       type="button"
                       aria-label="Sao chép phản hồi"
                       title="Sao chép"
-                      onClick={() => handleCopy(msg.id, msg.content)}
+                      onClick={() => handleCopy(msg.id, copyableAnswer(msg.content, project))}
                       className={`h-8 shrink-0 justify-center rounded-[var(--ds-radius-sm)] bg-transparent text-[var(--text-muted)] hover:bg-[var(--surface-card-hover)] hover:text-[var(--text)] transition-colors inline-flex items-center gap-1 text-xs cursor-pointer ${copiedId === msg.id ? 'px-2' : 'size-8 p-0'}`}
                     >
                       {copiedId === msg.id ? (

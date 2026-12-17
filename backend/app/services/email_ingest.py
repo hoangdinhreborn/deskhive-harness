@@ -234,6 +234,10 @@ def _routing_state(db: Session):
     return projects, by_sender
 
 
+class ProjectLabelMissing(ValueError):
+    pass
+
+
 def _project_labels(projects: list[ProjectRecord]) -> dict[str, str]:
     labels = gmail_service.list_user_labels()
     result = {}
@@ -255,7 +259,7 @@ def sync_project_emails(db: Session, project_id: str, *, limit: int = 20, progre
     projects, by_sender = _routing_state(db)
     label_ids = _project_labels(db.query(ProjectRecord).all())
     if project.id not in label_ids:
-        raise ValueError("Không tìm thấy nhãn Gmail của dự án; chọn hoặc tạo lại nhãn trước khi đồng bộ.")
+        raise ProjectLabelMissing("Không tìm thấy nhãn Gmail của dự án; chọn hoặc tạo lại nhãn trước khi đồng bộ.")
     result = {"total_checked": 0, "new_processed": 0, "already_processed": 0, "failed": 0,
               "ambiguous_sender_ids": [], "ambiguous_messages": [], "errors": [], "events_scheduled": 0}
     project_members = [email for email, members in by_sender.items() if any(member.project_id == project.id for member in members)]
