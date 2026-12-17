@@ -1,0 +1,29 @@
+\section{Hướng cải tiến}
+Bảng~\ref{tab:cai-tien} sắp xếp các cải tiến theo mức ưu tiên.
+
+\begin{table}[H]
+\centering
+\caption{Ưu tiên cải tiến theo hạn chế đã ghi nhận}\label{tab:cai-tien}
+\tabledensity
+\begin{tabularx}{\linewidth}{@{}L{23mm}YL{41mm}@{}}
+\toprule
+\textbf{Ưu tiên} & \textbf{Hướng cải tiến} & \textbf{Hạn chế cần xử lý} \\
+\midrule
+Cao &
+Thống nhất mã tài nguyên giữa bước kiểm tra trước SSE và bước truy xuất thư, tệp đính kèm. Thêm ca hồi quy cho thư có nhiều PDF và tài nguyên bị xóa trong lúc hỏi đáp. &
+Lỗi HTTP 404 (Bảng~\ref{tab:su-co}). \\
+Cao &
+Đo Qwen 3.5 4B qua Ollama, gồm độ trễ, tốc độ sinh token và RAM, VRAM. Tăng số phiên và mức đồng thời. &
+Độ trễ và tài nguyên suy luận chưa được đánh giá. \\
+Trung bình &
+Sửa bộ kiểm thử cũ, đưa các ca chạy nội bộ vào quy trình tích hợp liên tục (CI) và khóa phiên bản phụ thuộc Python. &
+Độ ổn định của kiểm thử (chương~\ref{chap:thuc-nghiem}). \\
+Trung bình &
+Mở rộng OCR cho bản quét. Đo độ bao phủ Secret Box bằng dữ liệu giả lập có dấu phân cách, dữ liệu trong ảnh và các giá trị gần giống nhau. &
+Độ bao phủ nhận diện và chất lượng dữ liệu. \\
+Thấp &
+Khi tăng số tiến trình phục vụ, đo thời gian chờ ghi SQLite và chuyển trạng thái OAuth, tác vụ nền ra khỏi bộ nhớ của từng tiến trình. &
+Khả năng mở rộng của hệ thống. \\
+\bottomrule
+\end{tabularx}
+\end{table}

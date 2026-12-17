@@ -9,6 +9,17 @@ export class ApiError extends Error {
   constructor(message: string, public status: number, public detail: unknown) { super(message); }
 }
 
+export function isConnectionError(error: unknown): boolean {
+  return error instanceof TypeError || error instanceof SyntaxError ||
+    (error instanceof DOMException && ['AbortError', 'TimeoutError', 'NetworkError'].includes(error.name));
+}
+
+export function unwrapStreamedResult(value: unknown): unknown {
+  const error = z.object({ status: z.number(), detail: z.string() }).safeParse(value);
+  if (error.success) throw new ApiError(error.data.detail, error.data.status, error.data.detail);
+  return z.object({ result: z.unknown() }).parse(value).result;
+}
+
 export async function apiRequest(path: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(`${baseUrl}${path}`, init);
   if (!response.ok) {

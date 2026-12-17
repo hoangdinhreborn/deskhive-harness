@@ -353,11 +353,11 @@ def refresh_daily_overview_with_agent(project_id: str, trigger_event: str) -> di
         markdown = baseline_md
         agent_generated = False
         try:
-            model_id = resolve_model(db, None)
+            _, model = resolve_model(db, None)
             result = chat_with_llm(
                 message=user_message,
                 system_prompt=system_prompt,
-                model=model_id,
+                model=model.id,
                 temperature=0.2,
                 timeout_secs=45,
             )

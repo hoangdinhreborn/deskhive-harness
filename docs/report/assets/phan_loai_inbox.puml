@@ -1,0 +1,28 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam activityBorderColor #345264
+skinparam activityBackgroundColor #edf3f5
+skinparam ArrowColor #345264
+start
+:Đọc thư mới qua Gmail History;
+:Đối chiếu nhãn hiện có và quy tắc dự án;
+if (Có đúng một đích từ quy tắc?) then (Có)
+  :Kiểm tra lại nhãn và trạng thái thư;
+  if (Đủ điều kiện chuyển?) then (Có)
+    :Gắn nhãn dự án và cập nhật thông báo;
+    :Yêu cầu đồng bộ dự án;
+  else (Không)
+    :Giữ trạng thái để rà soát;
+  endif
+else (Không)
+  if (Không khớp quy tắc và có bật AI?) then (Có)
+    :Xem xét gợi ý nhãn từ mô hình cục bộ;
+    :Đối chiếu bằng chứng trước khi áp dụng;
+  else (Không)
+    :Giữ nhãn hiện có hoặc yêu cầu chọn nhãn;
+  endif
+endif
+stop
+@enduml

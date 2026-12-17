@@ -1,0 +1,24 @@
+\section{Bài học kỹ thuật từ triển khai}
+
+\begin{itemize}
+\item \textbf{Duyệt nháp trước khi gọi dịch vụ ngoài.}
+Người dùng sửa nháp lịch và nội dung thư trước khi gửi yêu cầu đến
+Google. Kiểm tra phiên bản áp dụng cho nháp lịch. Định danh ổn định của
+bản ghi tạo lịch và gửi thư giúp nhận ra lần thử lại
+(xem mục~\ref{sec:quan-ly-lich} và \codelink{services/email_reply.py}).
+\item \textbf{Kiểm tra đầu ra của mô hình.}
+Sai cấu trúc JSON có thể làm phân tích thư thất bại
+(xem Bảng~\ref{tab:su-co}). Với câu trả lời dựa trên tài liệu, backend
+kiểm tra mã bằng chứng và mã đoạn trích, đồng thời giới hạn lượt sửa
+(xem \mbox{\codelink{chat_runtime.py}}). Lượt thử đầu của CH2 dừng sau
+103,02 giây, cho thấy cần giới hạn cả thời gian xử lý và số lần thử
+(xem chương~\ref{chap:thuc-nghiem}).
+\item \textbf{Thống nhất mã định danh tài nguyên.}
+Yêu cầu hỏi về PDF đính kèm trả HTTP 404 khi dùng mã riêng của tệp. Bước
+kiểm tra trước khi mở luồng trả lời nhận mã tài liệu độc lập hoặc mã của
+thư chứa tệp (xem Bảng~\ref{tab:su-co}).
+\item \textbf{Kiểm tra cấu hình triển khai cùng với chức năng.}
+Chính sách kết nối của Nginx từng thiếu \codelink{blob:} và
+\codelink{data:}, khiến trình xem không mở được báo cáo PDF do trình duyệt
+tạo (xem Bảng~\ref{tab:su-co}).
+\end{itemize}

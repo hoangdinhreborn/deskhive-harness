@@ -1,0 +1,120 @@
+{
+  "started_utc": "2026-12-10T01:30:41.754361+00:00",
+  "prompt": "Chỉ dựa vào PDF PL-01: kho nhận xe trong khung giờ nào? Hãy dùng read_source để đọc trang 2 của PDF (nguồn s2), rồi trả lời một câu, kèm đúng một trích dẫn.",
+  "warmup": {
+    "terminal": "done",
+    "ok": true,
+    "sse_first_s": 0.0283876949979458,
+    "total_s": 26.461959462001687,
+    "fallback": false,
+    "session_id": "129c42c7-8bcf-4cce-9733-44312367fe35",
+    "response": "Kho tiếp nhận xe trong khung giờ từ **14:00 đến 16:00** vào ngày 11/12/2026. [PL-01_Dieu-kien-ban-giao.pdf | tr. 2 | \"cho lô BG-1211 DỮ LIỆU DIỄN TẬP • HỒ SƠ VẬN HÀNH 2 / 2 KHUNG GIỜ TIẾP NHẬN 14:00–16:00 | Ngày 11/12/2026 Kho\"]",
+    "backend_s": 26.4
+  },
+  "stages": [
+    {
+      "concurrency": 1,
+      "n": 4,
+      "ok": 4,
+      "window_s": 82.85676545200113,
+      "p50_s": 18.815336115003447,
+      "p95_s": 25.822232210252697,
+      "first_event_p50_s": 0.011401174000639003,
+      "succeeded_per_minute": 2.8965649176714705,
+      "rows": [
+        {
+          "terminal": "done",
+          "ok": true,
+          "sse_first_s": 0.011771170000429265,
+          "total_s": 18.996163403004175,
+          "fallback": false,
+          "session_id": "fad69223-8b8e-4fad-bc44-c61bce79e1db",
+          "response": "Kho A tiếp nhận xe trong khung giờ từ **14:00 đến 16:00** ngày 11/12/2026. [PL-01_Dieu-kien-ban-giao.pdf | tr. 2 | \"cho lô BG-1211 DỮ LIỆU DIỄN TẬP • HỒ SƠ VẬN HÀNH 2 / 2 KHUNG GIỜ TIẾP NHẬN 14:00–16:00 | Ngày 11/12/2026 Kho\"]",
+          "backend_s": 19.0
+        },
+        {
+          "terminal": "done",
+          "ok": true,
+          "sse_first_s": 0.01116943200759124,
+          "total_s": 18.63450882700272,
+          "fallback": false,
+          "session_id": "112950d0-ac02-4a01-b287-649aebfae95e",
+          "response": "Kho A tiếp nhận xe cho lô BG-1211 trong khung giờ từ **14:00 đến 16:00** ngày 11/12/2026. [PL-01_Dieu-kien-ban-giao.pdf | tr. 2 | \"cho lô BG-1211 DỮ LIỆU DIỄN TẬP • HỒ SƠ VẬN HÀNH 2 / 2 KHUNG GIỜ TIẾP NHẬN 14:00–16:00 | Ngày 11/12/2026 Kho\"]",
+          "backend_s": 18.6
+        },
+        {
+          "terminal": "done",
+          "ok": true,
+          "sse_first_s": 0.01016457199875731,
+          "total_s": 27.026832588002435,
+          "fallback": false,
+          "session_id": "dac35746-b6f9-466a-8181-7db0bc8597c7",
+          "response": "Kho A tiếp nhận xe trong khung giờ **14:00–16:00** ngày 11/12/2026. [PL-01_Dieu-kien-ban-giao.pdf | tr. 2 | \"cho lô BG-1211 DỮ LIỆU DIỄN TẬP • HỒ SƠ VẬN HÀNH 2 / 2 KHUNG GIỜ TIẾP NHẬN 14:00–16:00 | Ngày 11/12/2026 Kho\"]",
+          "backend_s": 27.0
+        },
+        {
+          "terminal": "done",
+          "ok": true,
+          "sse_first_s": 0.011632915993686765,
+          "total_s": 18.19681678598863,
+          "fallback": false,
+          "session_id": "a92ef6c9-4939-4eb1-8857-ff07dcdcd06f",
+          "response": "Kho A tiếp nhận xe cho lô hàng trong khung giờ từ **14:00 đến 16:00** ngày 11/12/2026. [PL-01_Dieu-kien-ban-giao.pdf | tr. 2 | \"cho lô BG-1211 DỮ LIỆU DIỄN TẬP • HỒ SƠ VẬN HÀNH 2 / 2 KHUNG GIỜ TIẾP NHẬN 14:00–16:00 | Ngày 11/12/2026 Kho\"]",
+          "backend_s": 18.2
+        }
+      ]
+    },
+    {
+      "concurrency": 2,
+      "n": 4,
+      "ok": 4,
+      "window_s": 77.6467467629991,
+      "p50_s": 22.537927102493995,
+      "p95_s": 51.74709992204953,
+      "first_event_p50_s": 0.01909390500804875,
+      "succeeded_per_minute": 3.0909215132032664,
+      "rows": [
+        {
+          "terminal": "done",
+          "ok": true,
+          "sse_first_s": 0.020777469995664433,
+          "total_s": 24.064190838995273,
+          "fallback": false,
+          "session_id": "dbaaad65-5e74-4d11-b5fb-6a2f03848a84",
+          "response": "Theo tài liệu PL-01, kho tiếp nhận xe trong khung giờ từ **14:00 đến 16:00** ngày 11/12/2026. [PL-01_Dieu-kien-ban-giao.pdf | tr. 2 | \"cho lô BG-1211 DỮ LIỆU DIỄN TẬP • HỒ SƠ VẬN HÀNH 2 / 2 KHUNG GIỜ TIẾP NHẬN 14:00–16:00 | Ngày 11/12/2026 Kho\"]",
+          "backend_s": 24.0
+        },
+        {
+          "terminal": "done",
+          "ok": true,
+          "sse_first_s": 0.01821056701010093,
+          "total_s": 56.63231917200028,
+          "fallback": false,
+          "session_id": "eee3bc3a-fc6f-4293-aace-e8e605b3dfd6",
+          "response": "Kho A tiếp nhận xe trong khung giờ từ **14:00 đến 16:00** ngày 11/12/2026. [PL-01_Dieu-kien-ban-giao.pdf | tr. 2 | \"cho lô BG-1211 DỮ LIỆU DIỄN TẬP • HỒ SƠ VẬN HÀNH 2 / 2 KHUNG GIỜ TIẾP NHẬN 14:00–16:00 | Ngày 11/12/2026 Kho\"]",
+          "backend_s": 56.6
+        },
+        {
+          "terminal": "done",
+          "ok": true,
+          "sse_first_s": 0.016635095002129674,
+          "total_s": 21.011663365992717,
+          "fallback": false,
+          "session_id": "aca61e59-3cc0-4448-94fc-7957a56ab4cf",
+          "response": "Kho A tiếp nhận xe cho lô hàng trong khung giờ từ **14:00 đến 16:00** ngày 11/12/2026. [PL-01_Dieu-kien-ban-giao.pdf | tr. 2 | \"cho lô BG-1211 DỮ LIỆU DIỄN TẬP • HỒ SƠ VẬN HÀNH 2 / 2 KHUNG GIỜ TIẾP NHẬN 14:00–16:00 | Ngày 11/12/2026 Kho\"]",
+          "backend_s": 21.0
+        },
+        {
+          "terminal": "done",
+          "ok": true,
+          "sse_first_s": 0.01997724300599657,
+          "total_s": 15.699932400006219,
+          "fallback": false,
+          "session_id": "ff4509b6-fdbc-42f6-ada6-ad8e0d088d21",
+          "response": "Kho A tiếp nhận xe trong khung giờ từ **14:00 đến 16:00** ngày 11/12/2026. [PL-01_Dieu-kien-ban-giao.pdf | tr. 2 | \"cho lô BG-1211 DỮ LIỆU DIỄN TẬP • HỒ SƠ VẬN HÀNH 2 / 2 KHUNG GIỜ TIẾP NHẬN 14:00–16:00 | Ngày 11/12/2026 Kho\"]",
+          "backend_s": 15.7
+        }
+      ]
+    }
+  ]
+}

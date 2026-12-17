@@ -1,0 +1,9 @@
+{
+  "calendar_draft": 200,
+  "calendar_conflict": 409,
+  "overlapping_calendar_events": 1,
+  "google_calendar_creates": 0,
+  "email_secret_block": 422,
+  "email_secret_detail": "Lỗi thực thi, nội dung mail chứa dữ liệu nhạy cảm",
+  "gmail_dispatches": 0
+}

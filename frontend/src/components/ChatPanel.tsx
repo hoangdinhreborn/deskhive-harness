@@ -532,6 +532,11 @@ export function ChatPanel({ project, onMeasureMinWidth }: ChatPanelProps) {
               }
 
               const streaming = msg.streamStatus === 'streaming';
+              const matchingModels = msg.modelId ? allAvailableModels.filter((model) =>
+                (model.modelId || model.name) === msg.modelId &&
+                (!msg.providerId || model.providerId === msg.providerId)
+              ) : [];
+              const modelDisplayName = matchingModels.length === 1 ? matchingModels[0].name : msg.modelId;
               const reasoningOpen = expandedReasoning[msg.id] ?? streaming;
               const elapsed = streaming ? Math.max(0, Math.floor((clock - new Date(msg.timestamp).getTime()) / 1000)) : msg.reasoningDurationSec;
               const citationEntries = extractCitationEntries(
@@ -544,7 +549,7 @@ export function ChatPanel({ project, onMeasureMinWidth }: ChatPanelProps) {
 
               return (
                 <div key={msg.id} className="flex flex-col items-start gap-2 max-w-[92%]">
-                  {msg.modelId && <span className="text-[12px] text-[var(--text-muted)]">{msg.modelId}{msg.fallbackUsed ? ' · Model dự phòng VRAM' : ''}</span>}
+                  {modelDisplayName && <span className="text-[12px] text-[var(--text-muted)]">{modelDisplayName}{msg.fallbackUsed ? ' · Model dự phòng VRAM' : ''}</span>}
                   {/* Agent response header: ghost reasoning block */}
                   {(msg.reasoning || msg.processingSteps?.length || streaming) && (
                     <div className="w-full max-w-[660px] flex flex-col items-start gap-1">

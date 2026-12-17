@@ -1,0 +1,12 @@
+{
+  "started_utc": "2026-12-10T01:27:08.260288+00:00",
+  "prompt": "Đọc PL-01 và KK-02. Xe đến 15 giờ có nằm trong khung nhận không? Kiện nào còn vướng, ai phải làm gì trước mấy giờ? Trích dẫn trang của từng tài liệu.",
+  "warmup": {
+    "terminal": "error",
+    "ok": false,
+    "sse_first_s": 0.036815669998759404,
+    "total_s": 103.02455893199658,
+    "fallback": null
+  },
+  "stages": []
+}

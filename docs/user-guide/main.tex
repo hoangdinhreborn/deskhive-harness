@@ -1,0 +1,29 @@
+% !TeX program = xelatex
+\RequirePackage{fix-cm}
+\documentclass[a4paper,oneside,fontsize=13pt,DIV=10]{scrreprt}
+\input{../report/config/packages}
+\input{../report/config/customize}
+\input{../report/config/fonts}
+\input{../report/config/layout}
+\input{../report/components/tables}
+\input{../report/components/figures}
+\graphicspath{{../report/assets/}}
+
+\newcommand{\ReportCoverTopic}{TÀI LIỆU HƯỚNG DẪN CHO NGƯỜI DÙNG}
+\newcommand{\ReportCoverTagline}{Deskhive Harness}
+\hypersetup{pdftitle={\ReportCoverTopic},pdfsubject={\ReportTitle}}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{../report/pages/bia}
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\input{pages/chapter_1_bat_dau}
+\input{pages/chapter_2_thu_va_tai_lieu}
+\input{pages/chapter_3_phan_hoi_va_lich}
+\input{pages/chapter_4_bao_cao_va_an_toan}
+\end{document}

@@ -1,0 +1,31 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam shadowing false
+skinparam sequenceArrowColor #345264
+skinparam ParticipantBackgroundColor #edf3f5
+skinparam ParticipantBorderColor #345264
+actor "Người dùng" as User
+participant "Giao diện" as UI
+participant "Chat API" as API
+participant "Điều phối chat" as Runtime
+database "SQLite" as DB
+participant "Mô hình" as Model
+User -> UI : Chọn nguồn, đặt câu hỏi
+UI -> API : POST /api/chat/stream
+API -> DB : Kiểm tra phạm vi dự án
+API --> UI : SSE trạng thái
+API -> Runtime : Chạy lượt hội thoại
+Runtime -> DB : Lấy nguồn và báo cáo ngày
+loop Trong giới hạn lượt xử lý
+  Runtime -> Model : Ngữ cảnh đã che và schema
+  Model --> Runtime : JSON gọi công cụ hoặc trả lời
+  Runtime -> Runtime : Đọc nguồn, kiểm tra ID bằng chứng
+end
+alt Đầu ra hợp lệ
+  Runtime --> API : Câu trả lời hoặc nháp
+  API -> DB : Lưu hội thoại và nháp lịch nếu có
+  API --> UI : SSE kết quả
+else Không còn lượt sửa
+  API --> UI : SSE báo lỗi
+end
+@enduml

@@ -356,6 +356,46 @@ def run_project_chat(db: Session, project_id: str, resource_ids: list[str], mess
     require_project(db, project_id)
     progress("Đang chuẩn bị tài liệu…")
     redact = ProjectRedactor(db, project_id)
+    if "update_calendar_draft_time" in (requested_tools or ()):
+        candidates = editable_drafts or {}
+        message_norm = _normalized(message).casefold()
+        named = {
+            key: (revision, draft) for key, (revision, draft) in candidates.items()
+            if (title := _normalized(redact(draft.title)).casefold())
+            and re.search(r"(?<!\w)" + re.escape(title) + r"(?!\w)", message_norm)
+        }
+        dated = {
+            key: (revision, draft) for key, (revision, draft) in named.items()
+            if draft.day and any(
+                re.search(r"(?<!\d)" + re.escape(date) + r"(?!\d)", message_norm)
+                for date in (draft.day.isoformat(), draft.day.strftime("%d/%m/%Y"))
+            )
+        }
+        matches = dated or named or candidates
+        clarification = ""
+        if not matches:
+            clarification = (
+                "Dự án này chưa có nháp lịch theo giờ có thể sửa. Bạn có thể kiểm tra trong "
+                "**Bản nháp → Lịch chưa chốt**."
+            )
+        elif len(matches) > 1:
+            options = [
+                f"- {clip_tokenized(redact(draft.title), 180)}"
+                + (f" ({draft.day.strftime('%d/%m/%Y')})" if draft.day else "")
+                for _, draft in list(matches.values())[:8]
+            ]
+            clarification = (
+                f"Có {len(matches)} nháp lịch phù hợp. Chọn lại **Đổi giờ nháp lịch** và ghi "
+                "tên nháp, ngày nếu trùng tên, cùng giờ mới.\n\n" + "\n".join(options)
+            )
+        elif not CLOCK_PATTERN.search(message):
+            clarification = (
+                "Chọn lại **Đổi giờ nháp lịch** và ghi tên nháp cùng giờ mới. "
+                "Ví dụ: `đổi giờ bắt đầu của Bàn giao sang 15:00`."
+            )
+        if clarification and set(requested_tools) == {"update_calendar_draft_time"}:
+            return ProjectChatRun(LLMResponse(raw=clarification, content=clarification), [], [], [])
+        editable_drafts = {} if clarification else matches
     sources = _sources(db, project_id, resource_ids, redact)
     mentioned_ids = set(mentioned_resource_ids or []).intersection(resource_ids)
     explicit_addresses = set(re.findall(r"[\w.+%-]+@[\w.-]+\.[A-Za-z]{2,}", message.casefold()))
@@ -525,7 +565,7 @@ def run_project_chat(db: Session, project_id: str, resource_ids: list[str], mess
             return {"status": "email_draft_prepared", "recipient_count": len(email_draft.to), "sent": False}
         elif isinstance(call, UpdateCalendarTime):
             if calendar_called or call.draft_id not in editable_drafts:
-                raise ToolProblem("draft_unavailable", "Use an editable draft from this chat and make only one calendar change per turn.")
+                raise ToolProblem("draft_unavailable", "Use only a draft from editable_calendar_drafts and make one calendar change per turn.")
             if _normalized(call.request_quote) not in _normalized(message):
                 raise ToolProblem("missing_user_instruction", "Quote the requested time from the current message.")
             revision, draft = editable_drafts[call.draft_id]

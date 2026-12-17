@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { baseUrl, jsonRequest, projectPath } from './api-client';
+import { baseUrl, isConnectionError, jsonRequest, projectPath } from './api-client';
 import { calendarDraftItemSchema } from './calendar-api';
 import type { ChatAttachments } from '../types/workspace';
 
@@ -25,7 +25,9 @@ const eventSchema = z.discriminatedUnion('type', [
 ]);
 export type ChatStreamEvent = z.infer<typeof eventSchema>;
 
-export async function streamChat(projectId: string, sessionId: string | null, message: string, resourceIds: string[], modelId: string,
+export class ChatStreamInterrupted extends Error {}
+
+export async function streamChat(projectId: string, sessionId: string | null, turnId: string, message: string, resourceIds: string[], modelId: string,
   onEvent: (event: ChatStreamEvent) => void, attachments: ChatAttachments = {}) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -34,7 +36,7 @@ export async function streamChat(projectId: string, sessionId: string | null, me
   try {
     const response = await fetch(`${baseUrl}${projectPath('/api/chat/stream', projectId)}`, {
       ...jsonRequest('POST', {
-        message, session_id: sessionId, resource_ids: resourceIds, model_id: modelId,
+        message, session_id: sessionId, turn_id: turnId, resource_ids: resourceIds, model_id: modelId,
         tools: attachments.tools, recipient_emails: attachments.recipientEmails,
         mentioned_resource_ids: attachments.resourceIds,
         all_project_members: attachments.allProjectMembers, inline_references: attachments.inlineReferences,
@@ -74,13 +76,15 @@ export async function streamChat(projectId: string, sessionId: string | null, me
           line(current);
         }
       }
-      if (!completed) throw new Error('Luồng trả lời bị ngắt trước khi xác nhận lưu. Mở lại lịch sử trước khi gửi lại.');
+      if (!completed) throw new ChatStreamInterrupted('Luồng trả lời bị ngắt trước khi xác nhận lưu.');
     } finally {
       await reader.cancel().catch(() => undefined);
       reader.releaseLock();
     }
   } catch (error) {
-    if (controller.signal.aborted) throw new Error('Không nhận được dữ liệu từ backend trong 45 giây. Mở lại lịch sử để kiểm tra kết quả; chưa tự gửi lại câu hỏi.');
+    if (controller.signal.aborted || isConnectionError(error)) {
+      throw new ChatStreamInterrupted('Kết nối bị ngắt trước khi xác nhận lưu.');
+    }
     throw error;
   } finally { clearTimeout(timer); controller.abort(); }
 }

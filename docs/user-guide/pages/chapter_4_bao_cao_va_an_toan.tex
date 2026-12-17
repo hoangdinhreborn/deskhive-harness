@@ -1,0 +1,37 @@
+\chapter{Báo cáo và an toàn dữ liệu}
+\noindent\textbf{Xem báo cáo tổng quan}
+
+Trong dự án, bấm biểu tượng \textbf{Báo cáo tổng quan trong ngày (PDF)}.
+Báo cáo tập hợp các mục được xử lý trong ngày, tính theo giờ Việt Nam.
+Khi biểu tượng hiện trạng thái đang cập nhật, chờ ứng dụng hoàn tất rồi
+mở lại báo cáo.
+
+\medskip
+\noindent\textbf{Quản lý giá trị nhạy cảm}
+
+Mở \textbf{Cấu hình dự án} rồi chọn \textbf{An toàn dữ liệu}. Secret Box
+là kho lưu giá trị nhạy cảm của dự án. Bấm \textbf{Thêm biến} để đặt mã
+đại diện cho một giá trị, ví dụ mã đại diện cho số tài khoản. Có thể dùng
+\textbf{Quét tài nguyên hiện có} để rà lại nguồn đã lưu. Nếu hệ thống
+chặn gửi thư vì phát hiện dữ liệu nhạy cảm, rà lại tiêu đề và nội dung
+trước khi duyệt.
+
+\medskip
+\noindent\textbf{Xử lý tình huống thường gặp}
+
+\begin{table}[H]
+\centering
+\tabledensity
+\begin{tabularx}{\linewidth}{@{}L{49mm}Y@{}}
+\toprule
+\textbf{Hiện tượng} & \textbf{Cách kiểm tra} \\
+\midrule
+Không thấy thư sau khi đồng bộ &
+Kiểm tra đúng dự án, tài khoản Google và nhãn Gmail. Sau đó mở lại khung Tài nguyên để xem trạng thái đồng bộ. \\
+Câu trả lời thiếu căn cứ &
+Chọn đúng nguồn rồi hỏi lại theo một điều kiện cụ thể. Đối chiếu nội dung trong PDF gốc trước khi dùng kết quả. \\
+Không tìm thấy sự kiện trên Google Calendar &
+Mở Bản nháp để xem đã duyệt hay chưa. Nếu có nút kiểm tra lại kết quả, dùng nút này và kiểm tra đúng tài khoản lịch. \\
+\bottomrule
+\end{tabularx}
+\end{table}

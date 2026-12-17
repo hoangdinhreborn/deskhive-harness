@@ -11,9 +11,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.services.daily_overview import trigger_daily_overview_update
+from app.api.streaming import streamed_json
 from app.services.document_processing import chunks_for_source, process_pdf_context, summarize_redacted
 from app.services.secret_box import ProjectRedactor, scan_text_for_secrets
-from app.database.database import get_db
+from app.database.database import SessionLocal, get_db
 from app.database.models import CalendarDraftRecord, CalendarRecord, DocumentRecord
 
 router = APIRouter(prefix="/api/documents", tags=["Documents & PDF"])
@@ -53,6 +54,22 @@ async def summarize_pdf_endpoint(
     project_id: str = Depends(project_scope), db: Session = Depends(get_db),
 ) -> DocumentResponse:
     """Persist original PDF and extracted context after a successful summary."""
+    content, filename = await read_pdf_upload(file)
+    return await run_in_threadpool(process_uploaded_pdf, db, project_id, content, filename)
+
+
+@router.post("/summarize-pdf/stream")
+async def stream_pdf_summary(file: UploadFile = File(...), project_id: str = Depends(project_scope)):
+    content, filename = await read_pdf_upload(file)
+
+    def summarize():
+        with SessionLocal() as db:
+            return process_uploaded_pdf(db, project_id, content, filename).model_dump(mode="json")
+
+    return streamed_json(summarize, error_message="Không thể hoàn tất xử lý PDF. Kiểm tra tài nguyên đã lưu trước khi tải lại tệp.")
+
+
+async def read_pdf_upload(file: UploadFile) -> tuple[bytes, str]:
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Chỉ chấp nhận định dạng file chuẩn là PDF.")
 
@@ -64,9 +81,13 @@ async def summarize_pdf_endpoint(
         raise HTTPException(413, "File PDF vượt dung lượng cho phép.")
     if not content.startswith(b"%PDF-"):
         raise HTTPException(400, "Nội dung không phải PDF hợp lệ.")
+    return content, Path(file.filename).name
 
+
+def process_uploaded_pdf(db: Session, project_id: str, content: bytes, filename: str) -> DocumentResponse:
+    require_project(db, project_id)
     try:
-        processed = await run_in_threadpool(process_pdf_context, source=content, filename=Path(file.filename).name, db=db, project_id=project_id)
+        processed = process_pdf_context(source=content, filename=filename, db=db, project_id=project_id)
         summary_res = processed.summary
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -80,7 +101,7 @@ async def summarize_pdf_endpoint(
     doc_rec = DocumentRecord(
         project_id=project_id,
         id=document_id, file_path=str(save_path), file_size=len(content),
-        filename=Path(file.filename).name,
+        filename=filename,
         source_text=processed.source_text,
         pages_json=json.dumps(processed.pages, ensure_ascii=False),
         chunks_json=json.dumps(processed.chunks, ensure_ascii=False),
@@ -117,7 +138,7 @@ async def summarize_pdf_endpoint(
         is_map_reduce=summary_res.is_map_reduce,
         processing_warning=doc_rec.processing_warning,
         pages=processed.pages, file_available=True,
-        filename=summary_res.source_filename or file.filename,
+        filename=summary_res.source_filename or filename,
         total_pages=summary_res.total_pages,
         executive_summary=summary_res.executive_summary,
         key_points=summary_res.key_points,

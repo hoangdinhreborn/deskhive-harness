@@ -1,0 +1,11 @@
+\section{Quản lý lịch}\label{sec:quan-ly-lich}
+Người điều phối tạo nháp từ tài nguyên, câu chat hoặc dữ liệu nhập tay.
+Nháp lưu tiêu đề, ngày, thời gian và mô tả. Người dùng có thể chỉnh nháp
+trước khi duyệt. Backend kiểm tra dữ liệu theo múi giờ Việt Nam và đối chiếu
+khung thời gian với lịch hiện có (xem \codelink{services/calendar_workflow.py}).
+
+Nháp thiếu ngày hoặc giờ bắt buộc cần được chỉnh trước khi duyệt. Khung
+giờ giao nhau cần xác nhận thêm. Backend kiểm tra phiên bản nháp để phát
+hiện sửa đồng thời và dùng định danh sự kiện ổn định khi phối hợp với
+Google Calendar. Sau khi ghi sự kiện, ứng dụng có thao tác kiểm tra lại,
+hoàn tác và tải tệp lịch chuẩn iCalendar (ICS).\sourcecite{calendar}

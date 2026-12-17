@@ -1,0 +1,12 @@
+{
+  "office-agents-backend-1": {
+    "min_MiB": 196.9,
+    "max_MiB": 206.7,
+    "samples": 372
+  },
+  "office-agents-frontend-1": {
+    "min_MiB": 8.387,
+    "max_MiB": 10.29,
+    "samples": 372
+  }
+}

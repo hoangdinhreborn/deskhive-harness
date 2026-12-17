@@ -1,9 +1,9 @@
 import * as llmApi from '../lib/llm-api';
 import * as emailReplyApi from '../lib/email-reply-api';
-import { ApiError } from '../lib/api-client';
+import { ApiError, isConnectionError } from '../lib/api-client';
 import * as calendarApi from '../lib/calendar-api';
 import * as workspaceApi from '../lib/workspace-api';
-import { streamChat } from '../lib/chat-stream';
+import { ChatStreamInterrupted, streamChat } from '../lib/chat-stream';
 import { clipTokenizedText, EMPTY_SECRETS, redactChatInput } from '../lib/secret-box';
 import { create } from 'zustand';
 import {
@@ -909,7 +909,12 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       get().watchDailyOverviewUpdate(projectId);
       get().addToast('success', `Đã lưu ${file.name} vào dự án.`);
     } catch (error) {
-      get().addToast('warning', uploaded ? 'PDF đã lưu ở backend nhưng chưa tải lại được danh sách. Mở lại dự án, không cần tải file lên lần nữa.' : describeError(error));
+      if (!uploaded && isConnectionError(error)) {
+        await get().loadProjectSection(projectId, 'resources');
+        get().addToast('warning', 'Kết nối bị ngắt khi chờ xử lý PDF. Kiểm tra tài nguyên đã tải lại trước khi gửi lại tệp.');
+      } else {
+        get().addToast('warning', uploaded ? 'PDF đã lưu nhưng chưa tải lại được danh sách. Mở lại dự án để xem tệp.' : describeError(error));
+      }
     } finally {
       await get().loadProjectSecrets(projectId);
       set({ uploadingPdfProjectId: null });
@@ -1048,9 +1053,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     if (get().regeneratingSolutionsResourceId) return false;
     const resource = get().projects.find((p) => p.id === projectId)?.resources.find((r) => r.id === resourceId);
     if (!resource) return false;
+    const revision = resource.solutionRevision || 0;
     set({ regeneratingSolutionsResourceId: resourceId });
     try {
-      const result = await workspaceApi.refineSolutions(projectId, resourceId, constraint.trim(), resource.solutionRevision || 0);
+      const result = await workspaceApi.refineSolutions(projectId, resourceId, constraint.trim(), revision);
       set((state) => ({ projects: state.projects.map((p) => p.id === projectId ? {
         ...p, resources: p.resources.map((r) => r.id === resourceId ? { ...r, ...result, selectedSolutionId: undefined } : r),
       } : p) }));
@@ -1058,6 +1064,19 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       get().addToast('success', 'Đã cập nhật phương án và lưu ràng buộc.');
       return true;
     } catch (error) {
+      const connectionLost = isConnectionError(error);
+      if (connectionLost || (error instanceof ApiError && error.status === 409)) {
+        await get().loadProjectSection(projectId, 'resources');
+        const latest = get().projects.find((p) => p.id === projectId)?.resources.find((r) => r.id === resourceId);
+        if (latest && (latest.solutionRevision || 0) > revision) {
+          get().addToast('info', 'Đã tải lại phương án mới nhất đã lưu cho tài nguyên.');
+          return false;
+        }
+      }
+      if (connectionLost) {
+        get().addToast('warning', 'Kết nối bị ngắt khi chờ đề xuất. Hãy kiểm tra phương án đã lưu trước khi gửi lại.');
+        return false;
+      }
       get().addToast('warning', describeError(error));
       return false;
     } finally { set({ regeneratingSolutionsResourceId: null }); }
@@ -1160,11 +1179,13 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const session = state.chatSessions.find((s) => s.id === state.activeSessionId && s.projectId === project.id);
     const localId = session?.id || nextId('pending-session');
     const replyId = nextId('stream-reply'), now = new Date().toISOString();
+    const turnId = crypto.randomUUID();
     const chosenModel = state.modelProviders.flatMap((p) => p.models).find((m) => m.id === state.selectedModelId);
     const messages: ChatMessage[] = [
       { id: nextId('pending-user'), role: 'user', content: text, timestamp: now, inlineReferences },
       { id: replyId, role: 'agent', content: '', timestamp: now, streamStatus: 'streaming',
-        modelId: chosenModel?.modelId || chosenModel?.name, processingSteps: ['Đang gửi yêu cầu…'] },
+        modelId: chosenModel?.modelId || chosenModel?.name, providerId: chosenModel?.providerId,
+        processingSteps: ['Đang gửi yêu cầu…'] },
     ];
     set((current) => ({ isAgentResponding: true, activeSessionId: localId,
       chatSessions: session ? current.chatSessions.map((s) => s.id === localId ? { ...s, messages: [...s.messages, ...messages] } : s)
@@ -1174,8 +1195,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     }));
     let posted = false;
     let savedSessionId: string | null = null;
+    let recoveredSession: ChatSession | null = null;
     try {
-      await streamChat(project.id, session && !session.isLocal ? session.id : null, text,
+      await streamChat(project.id, session && !session.isLocal ? session.id : null, turnId, text,
         resourceIds, state.selectedModelId, (event) => {
           if (event.type === 'delta') patchReply((m) => ({ content: m.content + event.text }));
           else if (event.type === 'summary') patchReply((m) => ({ reasoning: (m.reasoning || '') + event.text }));
@@ -1189,13 +1211,22 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
               calendarDrafts: (event.calendar_data?.drafts || []).map(calendarApi.toCalendarDraftItem),
               emailDraft: event.email_draft ?? undefined }));
           }
-        }, { ...attachments, inlineReferences, resourceIds: mentionedIds });
+        }, { ...attachments, inlineReferences, resourceIds: mentionedIds }).catch(async (error: unknown) => {
+          if (!(error instanceof ChatStreamInterrupted)) throw error;
+          patchReply((message) => ({ processingSteps: [...(message.processingSteps || []), 'Đang tìm câu trả lời đã lưu…'] }));
+          recoveredSession = await workspaceApi.recoverChatTurn(project.id, turnId);
+          if (!recoveredSession) {
+            throw new Error('Kết nối bị ngắt. Mở lại lịch sử để kiểm tra kết quả trước khi gửi lại.');
+          }
+          posted = true;
+          savedSessionId = recoveredSession.id;
+        });
       if (!savedSessionId) throw new Error('Chưa nhận được định danh phiên đã lưu.');
       const realId = savedSessionId;
-      set((current) => ({ chatSessions: current.chatSessions.map((s) => s.id === localId ? { ...s, id: realId, isLocal: false } : s),
+      set((current) => ({ chatSessions: current.chatSessions.map((s) => s.id === localId ? recoveredSession ?? { ...s, id: realId, isLocal: false } : s),
         activeSessionId: current.activeSessionId === localId ? realId : current.activeSessionId }));
       // The streamed answer remains visible even if the refresh below fails.
-      const [savedSession, resources] = await Promise.all([workspaceApi.loadSession(project.id, realId), workspaceApi.loadResources(project.id)]);
+      const [savedSession, resources] = await Promise.all([recoveredSession ?? workspaceApi.loadSession(project.id, realId), workspaceApi.loadResources(project.id)]);
       set((current) => current.projects.some((p) => p.id === project.id) ? ({
         projects: current.projects.map((p) => p.id === project.id ? { ...p, dailyOverview: resources.dailyOverview, resources: preserveSelection(p.resources, resources.resources) } : p),
         chatSessions: current.chatSessions.map((s) => s.id === realId ? savedSession : s),

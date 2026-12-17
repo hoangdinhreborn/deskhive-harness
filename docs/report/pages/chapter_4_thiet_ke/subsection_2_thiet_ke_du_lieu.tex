@@ -1,0 +1,24 @@
+\section{Thiết kế dữ liệu}
+Hình~\ref{fig:erd} trình bày các bảng liên quan trực tiếp đến nguồn, hội
+thoại, lịch và Secret Box. Khóa ngoại \codelink{project_id} xác định phạm vi
+dữ liệu (xem \codelink{database/models.py}). Một số cột cho phép giá trị rỗng để tương thích với bản ghi cũ.
+Hội thoại giữ dữ liệu từng lượt trong \codelink{chat_messages}, liên kết
+với \codelink{chat_sessions}. Nháp lịch giữ trạng thái trước duyệt. Sự kiện
+có thể giữ ID của nháp và ID trên Google. Đường chấm biểu diễn khóa ngoại
+tùy chọn từ nháp đến sự kiện đã duyệt.
+
+\ReportFigure{mo_hinh_du_lieu.png}{Quan hệ giữa các bảng nghiệp vụ chính}{fig:erd}
+
+Siêu dữ liệu đính kèm email giữ tên file, văn bản theo trang và đường dẫn
+tệp. Với PDF tải lên, \codelink{documents.pages_json} lưu văn bản đã trích.
+Ứng dụng giới hạn nguồn của hội thoại trong dự án hiện tại.
+\codelink{project_secrets} ràng buộc mỗi khóa chỉ xuất hiện một lần trong
+một dự án. \codelink{sent_mails} lưu trạng thái gửi và định danh để đối
+soát. \codelink{inbox_mailboxes} giữ trạng thái theo dõi hộp thư và
+\codelink{inbox_notifications} ràng buộc duy nhất theo cặp tài khoản và mã
+thư.
+
+Khởi động backend gọi \codelink{init_db()} để tạo bảng còn thiếu và bổ sung
+cột tương thích cho cơ sở dữ liệu SQLite đã tồn tại. Các kết nối SQLite
+bật kiểm tra khóa ngoại. Trước khi quản lý bản sao lưu, cần tính cả tệp
+ngoài cơ sở dữ liệu như PDF và báo cáo nằm trong vùng dữ liệu.

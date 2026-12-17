@@ -61,6 +61,9 @@ Trên Windows PowerShell, kích hoạt Python bằng `.venv\Scripts\Activate.ps1
 
 ## Tài liệu
 
+- [Báo cáo Seminar chuyên đề (PDF)](docs/report/main.pdf)
+- [Tài liệu hướng dẫn cho người dùng (PDF)](docs/user-guide.pdf)
+- [Tài liệu tích hợp kỹ thuật (PDF)](docs/dev-guide.pdf)
 - [Đăng nhập Google](docs/google-oauth.md)
 - [Hướng dẫn sử dụng](docs/USER_GUIDE.md)
 - [Hướng dẫn phát triển](docs/DEVELOPER_GUIDE.md)

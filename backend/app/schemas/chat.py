@@ -1,4 +1,5 @@
 from typing import Any, Dict, List, Literal, Optional
+from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.project import ProjectMemberInput
@@ -52,6 +53,7 @@ class ChatRequest(BaseModel):
     tools: list[ChatToolName] = Field(default_factory=list, max_length=5)
     model_id: Optional[str] = Field(None, min_length=1, max_length=128)
     session_id: Optional[str] = Field(None, description="Định danh phiên hội thoại (UUID)")
+    turn_id: UUID | None = None
     folder_name: Optional[str] = Field(None, description="Nhãn Gmail chỉ định (vd: INBOX)")
     allowed_senders: Optional[List[str]] = Field(None, description="Danh sách email người gửi cho phép")
     history: Optional[List[Dict[str, str]]] = Field(None, description="Lịch sử đối thoại trước đó")

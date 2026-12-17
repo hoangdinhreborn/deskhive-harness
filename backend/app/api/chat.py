@@ -5,7 +5,7 @@ import re
 from typing import Any, Dict, List, Optional
 import uuid
 import time
-from queue import Empty, Queue
+from queue import Empty, Full, Queue
 from threading import Event, Thread
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import ValidationError
@@ -77,10 +77,12 @@ def _format_message_item(msg: ChatMessageRecord, db: Session) -> ChatMessageItem
     draft_ids = [item for item in draft_ids if isinstance(item, str)] if isinstance(draft_ids, list) else []
     source_names = metadata.get("source_names", [])
     source_names = [name for name in source_names if isinstance(name, str)] if isinstance(source_names, list) else []
-    drafts = db.query(CalendarDraftRecord).filter(CalendarDraftRecord.id.in_(draft_ids), CalendarDraftRecord.session_id == msg.session_id).all() if draft_ids else []
     email_draft = metadata.get("email_draft")
     inline_references = metadata.get("inline_references", [])
-    session = db.get(ChatSessionRecord, msg.session_id) if isinstance(email_draft, dict) else None
+    session = db.get(ChatSessionRecord, msg.session_id) if draft_ids or isinstance(email_draft, dict) else None
+    drafts = owned_query(db, CalendarDraftRecord, session.project_id or "legacy").filter(
+        CalendarDraftRecord.id.in_(draft_ids)
+    ).all() if session and draft_ids else []
     return ChatMessageItem(
         id=msg.id,
         session_id=msg.session_id,
@@ -92,7 +94,7 @@ def _format_message_item(msg: ChatMessageRecord, db: Session) -> ChatMessageItem
         processing_steps=metadata.get("processing_steps", []),
         duration_seconds=metadata.get("duration_seconds"),
         calendar_drafts=[draft_payload(db, item) for item in drafts],
-        email_draft=chat_email_view(db, msg.id, session.project_id or "legacy", email_draft) if session else None,
+        email_draft=chat_email_view(db, msg.id, session.project_id or "legacy", email_draft) if session and isinstance(email_draft, dict) else None,
         inline_references=[value for value in inline_references if isinstance(value, str)] if isinstance(inline_references, list) else [],
         referenced_source_names=source_names,
         agents_invoked=agents,
@@ -226,6 +228,21 @@ def get_chat_session_detail(session_id: str, project_id: str = Depends(project_s
     return ChatSessionDetail(session=summary, messages=items)
 
 
+@router.get("/turns/{turn_id}", response_model=ChatSessionDetail)
+def get_saved_chat_turn(turn_id: uuid.UUID, project_id: str = Depends(project_scope),
+                        db: Session = Depends(get_db)) -> ChatSessionDetail:
+    session_id = (
+        owned_query(db, ChatSessionRecord, project_id)
+        .join(ChatMessageRecord, ChatMessageRecord.session_id == ChatSessionRecord.id)
+        .filter(ChatMessageRecord.id == str(turn_id), ChatMessageRecord.role == "ai")
+        .with_entities(ChatSessionRecord.id)
+        .scalar()
+    )
+    if session_id is None:
+        raise HTTPException(404, "Chưa tìm thấy câu trả lời đã lưu.")
+    return get_chat_session_detail(session_id, project_id, db)
+
+
 @router.patch("/sessions/{session_id}", response_model=ChatSessionSummary)
 def update_chat_session(session_id: str, req: SessionUpdateRequest, project_id: str = Depends(project_scope), db: Session = Depends(get_db)) -> ChatSessionSummary:
     """
@@ -286,14 +303,13 @@ def stream_project_chat(request: ChatRequest, project_id: str = Depends(project_
     queue, closed = Queue(maxsize=128), Event()
 
     def emit(event):
-        from queue import Full
+        # Delivery may end while validated drafts and the reply are still being saved.
         while not closed.is_set():
             try:
                 queue.put(event, timeout=0.5)
                 return
             except Full:
                 continue
-        raise LLMError("Kết nối nhận câu trả lời đã đóng; chưa tự gửi lại yêu cầu.")
 
     def work():
         try:
@@ -315,7 +331,7 @@ def stream_project_chat(request: ChatRequest, project_id: str = Depends(project_
             thread.start()
             while True:
                 try:
-                    event = queue.get(timeout=10)
+                    event = queue.get(timeout=5)
                 except Empty:
                     yield ": keep-alive\n\n"
                     continue
@@ -350,18 +366,23 @@ def project_chat(request: ChatRequest, project_id: str, db: Session, emit=None) 
             emit({"type": "status", "text": text})
     history = _load_session_history(db, session.id) if session else []
     editable_drafts = {}
-    if session:
+    project_calendar_update = "update_calendar_draft_time" in request.tools
+    if session or project_calendar_update:
         active_events = db.query(CalendarRecord.draft_id).filter(CalendarRecord.draft_id.is_not(None), CalendarRecord.status.in_(ACTIVE))
-        recent_drafts = owned_query(db, CalendarDraftRecord, project_id).filter(
-            CalendarDraftRecord.session_id == session.id,
+        pending_drafts = owned_query(db, CalendarDraftRecord, project_id).filter(
             CalendarDraftRecord.approved_event_id.is_(None),
             ~CalendarDraftRecord.id.in_(active_events),
-        ).order_by(CalendarDraftRecord.created_at.desc(), CalendarDraftRecord.id.desc()).limit(8).all()
-        for draft in recent_drafts:
+        ).order_by(CalendarDraftRecord.created_at.desc(), CalendarDraftRecord.id.desc())
+        if not project_calendar_update:
+            pending_drafts = pending_drafts.filter_by(session_id=session.id).limit(8)
+        for draft in pending_drafts:
             try:
-                editable_drafts[draft.id] = (draft.revision, CalendarDraft.model_validate_json(draft.draft_json))
+                parsed = CalendarDraft.model_validate_json(draft.draft_json)
             except ValueError:
                 logger.warning("Invalid saved calendar draft %s", draft.id)
+                continue
+            if not project_calendar_update or not parsed.all_day:
+                editable_drafts[draft.id] = (draft.revision, parsed)
     run = run_project_chat(
         db=db, project_id=project_id, resource_ids=request.resource_ids,
         message=clean_message, history=history, model=request.model_id,
@@ -389,12 +410,15 @@ def project_chat(request: ChatRequest, project_id: str, db: Session, emit=None) 
     drafts = add_drafts(db, project_id, run.drafts, attachment[0] if attachment else resource_id, session.id) if run.drafts else []
     if run.draft_update:
         draft_id, revision, updated = run.draft_update
-        draft = owned_query(db, CalendarDraftRecord, project_id).filter_by(id=draft_id, session_id=session.id).populate_existing().first()
-        if draft is None:
-            raise HTTPException(409, "Nháp lịch không còn trong phiên chat.")
+        draft_query = owned_query(db, CalendarDraftRecord, project_id).filter_by(id=draft_id)
+        if not project_calendar_update:
+            draft_query = draft_query.filter_by(session_id=session.id)
+        draft = draft_query.populate_existing().first()
+        if draft is None or draft_id not in editable_drafts:
+            raise HTTPException(409, "Nháp lịch không còn trong phạm vi có thể sửa.")
         update_draft(db, draft, updated, revision, commit=False)
         drafts.append(draft)
-    assistant_message_id = str(uuid.uuid4())
+    assistant_message_id = str(request.turn_id or uuid.uuid4())
     inline_references = list(dict.fromkeys(
         redact.chat_message(value) for value in request.inline_references if 0 < len(value) <= 512 and value in request.message
     ))

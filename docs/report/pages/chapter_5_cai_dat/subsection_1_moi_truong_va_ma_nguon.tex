@@ -1,0 +1,50 @@
+\section{Môi trường thực thi và tổ chức mã nguồn}
+Ảnh container backend dùng Python 3.13 (xem \codelink{backend/Dockerfile}).
+Môi trường thử nghiệm chạy Python 3.13.18, FastAPI 0.165.0 và SQLAlchemy 2.1.9.
+\codelink{frontend/Dockerfile} dùng Node.js 24, pnpm 12.15.0 ở giai đoạn
+build và Nginx 1.28 ở giai đoạn phục vụ. Container đang chạy dùng Nginx
+1.28.3. Lockfile pnpm khóa các phụ thuộc frontend, còn
+\codelink{backend/requirements.txt} chủ yếu quy định phiên bản tối thiểu.
+
+\begin{table}[H]
+\centering
+\caption{Vị trí các thành phần trong mã nguồn}\label{tab:repo}
+\tabledensity
+\begin{tabularx}{\linewidth}{@{}L{60mm}Y@{}}
+\toprule
+\textbf{Đường dẫn} & \textbf{Trách nhiệm} \\
+\midrule
+\codelink{frontend/src/components/}, \codelink{frontend/src/store/}, \codelink{frontend/src/lib/}
+ & Màn hình, trạng thái dự án và HTTP client. \\
+\codelink{backend/app/api/}, \codelink{backend/app/schemas/}
+ & Router nghiệp vụ và hợp đồng yêu cầu, phản hồi. \\
+\codelink{backend/app/services/}, \codelink{backend/app/agents/}
+ & Quy tắc ứng dụng, điều phối chat, tóm tắt, phương án và lịch. \\
+\codelink{backend/app/integrations/}, \codelink{backend/app/llm/}, \codelink{backend/app/rag/}
+ & Adapter Google, adapter suy luận, trích và phân đoạn tài liệu. \\
+\codelink{backend/app/database/}, \codelink{data/}
+ & Schema, phiên làm việc SQLAlchemy và dữ liệu bền vững. \\
+\codelink{backend/tests/}, \codelink{docs/}
+ & Bộ kiểm thử pytest và tài liệu dự án. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Để chạy bằng Compose,\sourcecite{docker} tạo \codelink{.env} từ
+\codelink{.env.example} nếu cần, đặt thông tin ứng dụng OAuth trong
+\codelink{data/tokens/}, bật các API Google và đăng ký URI chuyển hướng phù
+hợp. Với Ollama trên máy chủ, container gọi dịch vụ qua
+\codelink{host.docker.internal:11434}. Lệnh khởi động và kiểm tra:
+
+\begin{verbatim}
+docker compose up --build -d
+docker compose ps
+docker compose logs -f backend
+\end{verbatim}
+
+Giao diện mở tại \url{http://localhost:3000}. Backend mở tài liệu OpenAPI
+tại \url{http://localhost:8000/docs}. Endpoint
+\codelink{GET /health} kiểm tra dịch vụ backend trả lời. Khi phát triển trực
+tiếp, backend chạy qua Uvicorn từ thư mục \codelink{backend/} và frontend
+chạy bằng \codelink{pnpm dev} từ \codelink{frontend/}. Bộ kiểm thử và các kịch bản kiểm tra nhanh nằm trong
+\codelink{backend/tests/} và \codelink{backend/scripts/}.
